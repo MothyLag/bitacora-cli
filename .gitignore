@@ -1,0 +1,5 @@
+docs/
+.agents/
+.claude/
+.impeccable/
+*.md

@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Bitácora: contexto versionado para tus agentes de código</title>
+<meta name="description" content="Bitácora guarda las convenciones, decisiones técnicas, arquitectura y reglas de negocio de tu equipo como entradas versionadas, y se las sirve a tus agentes por MCP o API, fijadas a una versión.">
+<meta name="theme-color" content="#8ED8F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1E38" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
+<meta property="og:site_name" content="Bitácora">
+<meta property="og:title" content="Bitácora: contexto versionado para tus agentes de código">
+<meta property="og:description" content="Convenciones, decisiones técnicas, arquitectura y reglas de negocio como entradas versionadas, servidas a tus agentes por MCP o API y fijadas a una versión.">
+<meta property="og:image" content="assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un velero con la versión 1.0.0 en su spinnaker y el texto: Contexto versionado para tus agentes de código.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/recursive-full-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v13M6 12l6 6 6-6"/></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-3 4-9.5 5.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <!-- Iconos de los pilares: trazo 2.25, puntas redondas -->
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 4h11l-2.5 4L17 12H6"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0Z"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 7v14"/><path d="M8 11h8"/><path d="M4.5 14.5A7.5 7.5 0 0 0 12 21a7.5 7.5 0 0 0 7.5-6.5"/></symbol>
+    <symbol id="i-spyglass" viewBox="0 0 24 24"><path d="m3 15 12-9 3 4-12 9Z"/><path d="m15 6 2-1.5 3 4-2 1.5"/><path d="M8 17.5 9 21"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M3 8c3-2 6 2 9 0s6-2 9 0"/><path d="M3 13c3-2 6 2 9 0s6-2 9 0"/><path d="M3 18c3-2 6 2 9 0s6-2 9 0"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5v4.5M12 16v4.5M3.5 12H8M16 12h4.5"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="sky">
+    <nav class="nav wrap" aria-label="Principal">
+      <a class="brand" href="#" aria-label="Bitácora, inicio">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path class="brand-sail" d="M16 3C8 6 6 15 8 23h16c2-8 0-17-8-20Z"/><path class="brand-hull" d="M5 25h22l-2.5 4h-17Z"/></svg>
+        <span>Bitácora</span>
+      </a>
+      <ul class="nav-links">
+        <li class="nav-optional"><a href="#como-funciona">Cómo funciona</a></li>
+        <li class="nav-optional"><a href="#inicio-rapido">Inicio rápido</a></li>
+        <li class="nav-optional"><a href="#agente">Conecta tu agente</a></li>
+        <li><a href="#docs">Docs</a></li>
+        <li><a class="nav-gh" href="https://github.com/MothyLag/bitacora-cli"><svg class="ico" aria-hidden="true"><use href="#i-git"/></svg>GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="wrap hero-top">
+      <h1>Contexto <span class="hl">versionado</span> para tus agentes de código</h1>
+    </div>
+  </div>
+  <div class="sea">
+    <svg class="far-fleet" viewBox="0 0 360 150" aria-hidden="true">
+          <g transform="translate(10 6) scale(.62)"><g class="bob bob-2">
+            <path class="mast" d="M98 8h5v176h-5z"/>
+            <path class="sail-a-sky" d="M100 12C40 30 18 110 44 176h112c26-66 4-146-56-164Z"/>
+            <path class="sail-white" d="M86 16c-14 40-18 110-12 160h52c6-50 2-120-12-160-8-4-20-4-28 0Z"/>
+            <circle class="sail-disc" cx="100" cy="104" r="42"/>
+            <text class="sail-num" x="100" y="112" text-anchor="middle" textLength="66" lengthAdjust="spacingAndGlyphs">1.1.0</text>
+            <path class="hull" d="M22 182h156q-8 34-40 40H60q-30-8-38-40Z"/>
+          </g></g>
+          <g transform="translate(210 40) scale(.44)"><g class="bob bob-3">
+            <path class="mast" d="M98 8h5v176h-5z"/>
+            <path class="sail-a-rose" d="M100 12C40 30 18 110 44 176h112c26-66 4-146-56-164Z"/>
+            <path class="sail-sun" d="M86 16c-14 40-18 110-12 160h52c6-50 2-120-12-160-8-4-20-4-28 0Z"/>
+            <circle class="sail-disc" cx="100" cy="104" r="44"/>
+            <text class="sail-num" x="100" y="112" text-anchor="middle" textLength="66" lengthAdjust="spacingAndGlyphs">2.0.0</text>
+            <path class="hull" d="M22 182h156q-8 34-40 40H60q-30-8-38-40Z"/>
+          </g></g>
+        </svg>
+    <div class="wrap hero-bottom">
+      <div class="hero-copy">
+        <p class="lede">Bitácora guarda las convenciones, decisiones técnicas, arquitectura y reglas de negocio de tu equipo como entradas versionadas, y se las sirve a tus agentes por MCP o API, fijadas a una versión.</p>
+
+        <div class="cta-row">
+          <a class="btn-sail" id="hero-download" href="https://github.com/MothyLag/bitacora-cli/releases/latest">
+            <span class="btn-sail-main"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg><span data-dl-label>Descargar <code>bita</code></span></span>
+            <span class="btn-sail-sub" data-dl-platform>Linux y macOS</span>
+          </a>
+          <div class="cta-links">
+            <a href="#descarga">Otras plataformas</a>
+            <a href="https://github.com/MothyLag/bitacora-cli">Ver en GitHub</a>
+          </div>
+        </div>
+
+        <div class="oneliner" data-oneliner>
+          <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="hero-cmd" aria-label="Copiar comando de instalación"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+          <pre><code id="hero-cmd" data-hero-cmd>curl -fsSL https://raw.githubusercontent.com/MothyLag/bitacora-cli/main/install.sh | sh</code></pre>
+        </div>
+        <p class="hero-note" data-release-note>Linux y macOS. Requiere <strong>git</strong>. Verifica el SHA-256 e instala en <code>~/.local/bin</code>, sin sudo. ¿Prefieres no ejecutar scripts remotos? <a href="#instalacion">Instalación manual</a>.</p>
+      </div>
+
+      <figure class="hero-art" aria-labelledby="hero-art-cap">
+
+        <svg class="big-boat bob bob-1" viewBox="0 0 420 520" role="img" aria-labelledby="big-boat-t">
+          <title id="big-boat-t">Un velero con 1.0.0 pintado en su spinnaker a rayas amarillas, rosas y blancas, y una calcomanía «$ bita» en el casco.</title>
+          <defs><clipPath id="spin"><path d="M210 20C90 56 40 230 92 380h236C380 230 330 56 210 20Z"/></clipPath></defs>
+          <path class="mast" d="M205 10h10v392h-10z"/>
+          <g clip-path="url(#spin)">
+            <rect class="fill-sun" x="0" y="0" width="420" height="420"/>
+            <path class="fill-rose" d="M150 0h56v420h-56zM290 0h40v420h-40z"/>
+            <path class="fill-white" d="M206 0h84v420h-84zM60 0h44v420H60z"/>
+          </g>
+          <path class="outline" d="M210 20C90 56 40 230 92 380h236C380 230 330 56 210 20Z"/>
+          <circle class="sail-disc" cx="232" cy="196" r="66"/>
+          <text class="sail-num big" x="232" y="212" text-anchor="middle" textLength="100" lengthAdjust="spacingAndGlyphs">1.0.0</text>
+          <path class="hull" d="M40 392h340q-16 74-86 86H128q-66-14-88-86Z"/>
+          <g class="sticker" transform="rotate(-5 210 432)">
+            <rect x="128" y="408" width="164" height="50" rx="25"/>
+            <text x="210" y="441" text-anchor="middle">$ bita</text>
+          </g>
+        </svg>
+        <figcaption id="hero-art-cap" class="sr-only">Una regata: cada velero es una sesión de agente que navega con la versión de contexto que fijó.</figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+<section class="why calm" aria-labelledby="why-h">
+  <div class="wrap why-grid">
+    <div>
+      <h2 id="why-h">El cuello de botella ya no es escribir código: es reunir el contexto correcto.</h2>
+      <p>Hoy ese contexto vive disperso en wikis, READMEs y la memoria de los seniors. Se desactualiza, y se repite en cada sesión con tu agente.</p>
+      <p>Y cuando un agente produce un cambio, nadie puede decir qué contexto tenía en ese momento.</p>
+    </div>
+    <svg class="bottles" viewBox="0 0 520 300" role="img" aria-labelledby="bottles-t">
+      <title id="bottles-t">Cuatro botellas a la deriva con mensajes: wiki, README, hilo de Slack y la memoria de un senior.</title>
+      <path class="water-line" d="M0 210q32-22 65 0t65 0 65 0 65 0 65 0 65 0 65 0 65 0V300H0Z"/>
+      <g transform="rotate(-18 90 170)"><rect class="glass" x="40" y="146" width="104" height="52" rx="24"/><rect class="glass" x="140" y="160" width="26" height="24" rx="6"/><rect class="cork" x="164" y="161" width="12" height="22" rx="4"/><rect class="paper" x="58" y="158" width="66" height="28" rx="6"/><text class="note-t" x="91" y="178" text-anchor="middle">wiki</text></g>
+      <g transform="rotate(12 250 120)"><rect class="glass" x="196" y="96" width="110" height="54" rx="25"/><rect class="glass" x="302" y="110" width="26" height="26" rx="6"/><rect class="cork" x="326" y="111" width="12" height="24" rx="4"/><rect class="paper" x="212" y="109" width="78" height="28" rx="6"/><text class="note-t" x="251" y="129" text-anchor="middle" textLength="62" lengthAdjust="spacingAndGlyphs">README</text></g>
+      <g transform="rotate(-6 400 190)"><rect class="glass" x="330" y="170" width="132" height="56" rx="26"/><rect class="glass" x="458" y="184" width="26" height="28" rx="6"/><rect class="cork" x="482" y="185" width="12" height="26" rx="4"/><rect class="paper" x="344" y="183" width="102" height="30" rx="6"/><text class="note-t" x="395" y="204" text-anchor="middle" textLength="88" lengthAdjust="spacingAndGlyphs">hilo de Slack</text></g>
+      <g transform="rotate(24 160 60)"><rect class="glass" x="80" y="30" width="170" height="56" rx="26"/><rect class="glass" x="246" y="44" width="26" height="28" rx="6"/><rect class="cork" x="270" y="45" width="12" height="26" rx="4"/><rect class="paper" x="94" y="43" width="140" height="30" rx="6"/><text class="note-t" x="164" y="64" text-anchor="middle" textLength="124" lengthAdjust="spacingAndGlyphs">memoria del senior</text></g>
+    </svg>
+  </div>
+</section>
+
+<section id="como-funciona" class="course sea-band" aria-labelledby="course-h">
+  <div class="wrap">
+    <h2 id="course-h">El recorrido de una versión</h2>
+    <p class="section-lede">Cuatro boyas, siempre en el mismo orden. Por debajo es un repositorio git normal; tú solo hablas de entradas, propuestas y versiones.</p>
+    <ol class="buoys">
+      <li class="buoy b-sun">
+        <span class="buoy-mark" aria-hidden="true">1</span>
+        <h3>Escribe entradas</h3>
+        <p><code>bita new</code> crea la entrada desde plantilla y <code>bita check</code> la valida y busca contradicciones. Tu agente también puede escribirlas siguiendo <code>.bitacora/AGENTS.md</code>.</p>
+      </li>
+      <li class="buoy b-rose">
+        <span class="buoy-mark" aria-hidden="true">2</span>
+        <h3>Propón</h3>
+        <p><code>bita propose</code> convierte tus cambios en una propuesta revisable, valida las entradas y muestra quién debe aprobar.</p>
+      </li>
+      <li class="buoy b-mint">
+        <span class="buoy-mark" aria-hidden="true">3</span>
+        <h3>Aprueba y publica</h3>
+        <p><code>bita approve</code> hace el merge y publica una versión semántica: 1.0.0, 1.1.0, 2.0.0.</p>
+      </li>
+      <li class="buoy b-sky">
+        <span class="buoy-mark" aria-hidden="true">4</span>
+        <h3>Tu agente consume</h3>
+        <p>Por MCP con <code>bita mcp</code> o por API HTTP con <code>bita serve</code>, fijado a la versión que pidió.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="regata calm" aria-labelledby="regata-h">
+  <div class="wrap">
+    <div class="regata-head">
+      <div>
+        <h2 id="regata-h">Publica otra versión. Las sesiones abiertas no cambian de rumbo.</h2>
+        <p class="section-lede">Cada sesión fija una versión al abrirse. Aunque apruebes una propuesta nueva, sus consultas siguen respondiendo con el mismo contexto: reproducibles de principio a fin.</p>
+      </div>
+      <div class="regata-controls">
+        <button type="button" class="btn-pill" id="approve-btn"><code>bita approve</code></button>
+        <p class="latest">Última versión publicada: <span class="digits" id="latest-ver">1.0.0</span></p>
+      </div>
+    </div>
+    <div class="race" aria-label="Sesiones abiertas en la simulación">
+      <ol class="fleet" id="fleet">
+        <li class="boat-item" data-ver="1.0.0">
+          <svg class="boat" viewBox="0 0 200 240" aria-hidden="true"><path class="mast" d="M98 8h5v176h-5z"/><path class="sail-a-sun" d="M100 12C40 30 18 110 44 176h112c26-66 4-146-56-164Z"/><path class="sail-white" d="M86 16c-14 40-18 110-12 160h52c6-50 2-120-12-160-8-4-20-4-28 0Z"/><circle class="sail-disc" cx="100" cy="104" r="42"/><text class="sail-num" x="100" y="112" text-anchor="middle" textLength="66" lengthAdjust="spacingAndGlyphs">1.0.0</text><path class="hull" d="M22 182h156q-8 34-40 40H60q-30-8-38-40Z"/></svg>
+          <span class="boat-cap"><code>ses_4c1e9a07b2d8f356</code> fijada a <span class="digits">1.0.0</span></span>
+        </li>
+        <li class="boat-item" data-ver="1.0.0">
+          <svg class="boat" viewBox="0 0 200 240" aria-hidden="true"><path class="mast" d="M98 8h5v176h-5z"/><path class="sail-a-rose" d="M100 12C40 30 18 110 44 176h112c26-66 4-146-56-164Z"/><path class="sail-white" d="M86 16c-14 40-18 110-12 160h52c6-50 2-120-12-160-8-4-20-4-28 0Z"/><circle class="sail-disc" cx="100" cy="104" r="42"/><text class="sail-num" x="100" y="112" text-anchor="middle" textLength="66" lengthAdjust="spacingAndGlyphs">1.0.0</text><path class="hull" d="M22 182h156q-8 34-40 40H60q-30-8-38-40Z"/></svg>
+          <span class="boat-cap"><code>ses_91fd03ce6a25b4e8</code> fijada a <span class="digits">1.0.0</span></span>
+        </li>
+      </ol>
+      <div class="race-water" aria-hidden="true"></div>
+    </div>
+    <div class="race-log">
+      <p class="sim-label">Simulación con el texto real de <code>bita approve</code></p>
+      <pre class="log" id="race-log" role="status"><code>Versión publicada: 1.0.0 (incremento menor; anterior: ninguna)</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="pillars sea-band" aria-labelledby="pillars-h">
+  <div class="wrap">
+    <h2 id="pillars-h">Contexto tratado como software publicado</h2>
+    <ul class="pillar-list">
+      <li><div class="flag m-sun"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><h3>Versionado</h3></div><p>Cada cambio de contexto es una propuesta revisable que publica una versión semántica.</p></li>
+      <li><div class="flag m-rose"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg><h3>Para agentes</h3></div><p>Servidor MCP incluido: tu agente consulta índice, entradas y búsquedas sin descargar archivos.</p></li>
+      <li><div class="flag m-white"><svg class="ico" aria-hidden="true"><use href="#i-anchor"/></svg><h3>Reproducible</h3></div><p>Cada sesión fija una versión; aunque se publique otra, sus consultas no cambian.</p></li>
+      <li><div class="flag m-sky"><svg class="ico" aria-hidden="true"><use href="#i-spyglass"/></svg><h3>Auditable</h3></div><p><code>bita session show</code> reconstruye qué versión y qué entradas recibió un agente.</p></li>
+      <li><div class="flag m-sun"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg><h3>Control por capas</h3></div><p>Tokens con capas (<code>publica</code>, <code>socios</code>, <code>interna</code>) deciden qué ve cada consumidor.</p></li>
+      <li><div class="flag m-rose"><svg class="ico" aria-hidden="true"><use href="#i-ring"/></svg><h3>Sin aprender git</h3></div><p>Vocabulario de dominio: entradas, propuestas, versiones. Por debajo es un repo git normal.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="inicio-rapido" class="quick calm" aria-labelledby="quick-h">
+  <div class="wrap">
+    <h2 id="quick-h">Inicio rápido</h2>
+    <p class="section-lede">Salidas reales del binario. En la raíz de tu proyecto, con <strong>git</strong> instalado.</p>
+
+    <ol class="steps">
+      <li class="step">
+        <h3><span class="step-n" aria-hidden="true">1</span>Inicializa un paquete</h3>
+        <div class="annotated">
+          <div class="term">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="q1" aria-label="Copiar comandos del paso 1"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0" id="q1" data-copy="cd mi-proyecto&#10;bita init pagos&#10;echo '/.bitacora/' >> .gitignore"><code>
+<span class="ln"><span class="pr">$</span> cd mi-proyecto</span>
+<span class="ln"><span class="pr">$</span> bita init pagos</span>
+<span class="ln ok">✔ Paquete "pagos" inicializado en .bitacora/</span>
+<span class="ln">  secciones (.bitacora/context): logica-negocio, decisiones-tecnicas, arquitectura, convenciones</span>
+<span class="ln" data-note="1">  guía para agentes: .bitacora/AGENTS.md</span>
+<span class="ln" data-note="2">  repositorio del paquete (.bitacora/.git), independiente del de tu proyecto</span>
+<span class="ln"> </span>
+<span class="ln"><span class="pr">$</span> echo '/.bitacora/' &gt;&gt; .gitignore</span>
+</code></pre>
+          </div>
+          <ol class="notes">
+            <li><span class="note-n" aria-hidden="true">1</span><span>Tu agente puede escribir entradas siguiendo esta guía.</span></li>
+            <li><span class="note-n" aria-hidden="true">2</span><span>El paquete se versiona aparte: el repo de tu proyecto no se toca.</span></li>
+          </ol>
+        </div>
+      </li>
+
+      <li class="step">
+        <h3><span class="step-n" aria-hidden="true">2</span>Crea una entrada</h3>
+        <p class="step-p"><code>bita new</code> genera el ID, llena la plantilla y abre tu editor. O pídele a tu agente que la escriba siguiendo <code>.bitacora/AGENTS.md</code>.</p>
+        <div class="annotated">
+          <div class="term">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="q2a" aria-label="Copiar comando del paso 2"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0" id="q2a" data-copy='bita new arquitectura --title "La comunicación entre servicios internos usa gRPC" --layer publica'><code>
+<span class="ln"><span class="pr">$</span> bita new arquitectura --title "La comunicación entre servicios internos usa gRPC" --layer publica</span>
+<span class="ln ok" data-note="1">✔ Entrada arch-01JD8K3Q7ZB4M2N6P9R5S1T0VW creada en .bitacora/context/arquitectura/arch-01JD8K3Q7ZB4M2N6P9R5S1T0VW.md (capa publica)</span>
+</code></pre>
+          </div>
+          <ol class="notes">
+            <li><span class="note-n" aria-hidden="true">1</span><span>Sin <code>--layer</code>, usa la capa más restrictiva del paquete.</span></li>
+          </ol>
+        </div>
+        <div class="annotated">
+          <div class="term">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="q2" aria-label="Copiar entrada de ejemplo"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0" id="q2"><code>
+<span class="ln cm">&lt;!-- .bitacora/context/arquitectura/arch-01JD8K3Q7ZB4M2N6P9R5S1T0VW.md --&gt;</span>
+<span class="ln">---</span>
+<span class="ln">id: arch-01JD8K3Q7ZB4M2N6P9R5S1T0VW</span>
+<span class="ln">section: arquitectura</span>
+<span class="ln">status: active</span>
+<span class="ln" data-note="1">layer: publica</span>
+<span class="ln" data-note="2">supersedes: []</span>
+<span class="ln">scope: [servicio-pagos]</span>
+<span class="ln">tags: [comunicacion, grpc]</span>
+<span class="ln">author: ana@empresa.com</span>
+<span class="ln">---</span>
+<span class="ln"># La comunicación entre servicios internos usa gRPC</span>
+<span class="ln"> </span>
+<span class="ln">**Contenido.** Latencia baja y contratos tipados.</span>
+</code></pre>
+          </div>
+          <ol class="notes">
+            <li><span class="note-n" aria-hidden="true">1</span><span>La capa decide qué tokens pueden leer esta entrada.</span></li>
+            <li><span class="note-n" aria-hidden="true">2</span><span>Reemplazar una entrada activa (<code>bita supersede</code>) publica una versión mayor.</span></li>
+          </ol>
+        </div>
+      </li>
+
+      <li class="step">
+        <h3><span class="step-n" aria-hidden="true">3</span>Valida</h3>
+        <div class="annotated">
+          <div class="term">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="q3c" aria-label="Copiar comando del paso 3"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0" id="q3c" data-copy="bita check"><code>
+<span class="ln"><span class="pr">$</span> bita check</span>
+<span class="ln ok">✔ Formato válido (1 entradas)</span>
+<span class="ln"> </span>
+<span class="ln" data-note="1">Revisión semántica (claude-opus-5-5) contra la versión sin publicar: 1 entrada(s) cambiada(s), 0 comparación(es)</span>
+<span class="ln ok" data-note="2">✔ Sin hallazgos</span>
+</code></pre>
+          </div>
+          <ol class="notes">
+            <li><span class="note-n" aria-hidden="true">1</span><span>Compara solo lo que cambió contra entradas relacionadas. El revisor es configurable: Claude, otro comando o ninguno.</span></li>
+            <li><span class="note-n" aria-hidden="true">2</span><span>Los hallazgos son sugerencias: nada se aplica sin aprobación humana.</span></li>
+          </ol>
+        </div>
+      </li>
+
+      <li class="step">
+        <h3><span class="step-n" aria-hidden="true">4</span>Propón</h3>
+        <div class="annotated">
+          <div class="term">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="q3" aria-label="Copiar comando del paso 4"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0" id="q3" data-copy='bita propose -m "Comunicación interna vía gRPC"'><code>
+<span class="ln"><span class="pr">$</span> bita propose -m "Comunicación interna vía gRPC"</span>
+<span class="ln">Propuesta prop-1 creada: Comunicación interna vía gRPC</span>
+<span class="ln" data-note="1">Base: sin publicar · incremento estimado: menor</span>
+<span class="ln"> </span>
+<span class="ln">Cambios (1):</span>
+<span class="ln ok">  + arch-01JD8K3Q7ZB4M2N6P9R5S1T0VW  arquitectura  nueva  La comunicación entre servicios internos usa gRPC</span>
+<span class="ln"> </span>
+<span class="ln">Revisores:</span>
+<span class="ln" data-note="2">  arquitectura: sin responsables (cualquiera puede aprobar)</span>
+<span class="ln"> </span>
+<span class="ln">El paquete quedó en la propuesta prop-1: si sigues editando, agrega los cambios con</span>
+<span class="ln" data-note="3">bita propose -m "...". La API y el MCP no la ven hasta que se apruebe:</span>
+<span class="ln">  bita approve prop-1</span>
+</code></pre>
+          </div>
+          <ol class="notes">
+            <li><span class="note-n" aria-hidden="true">1</span><span>Entradas nuevas suben la versión menor; ediciones, el parche.</span></li>
+            <li><span class="note-n" aria-hidden="true">2</span><span>Declara responsables por sección en <code>config.yml</code>.</span></li>
+            <li><span class="note-n" aria-hidden="true">3</span><span>Ningún agente ve contexto sin aprobar.</span></li>
+          </ol>
+        </div>
+      </li>
+
+      <li class="step">
+        <h3><span class="step-n" aria-hidden="true">5</span>Aprueba y publica</h3>
+        <div class="annotated">
+          <div class="term">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="q4" aria-label="Copiar comando del paso 5"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0" id="q4" data-copy="bita approve"><code>
+<span class="ln"><span class="pr">$</span> bita approve</span>
+<span class="ln">Propuesta prop-1 aprobada por ana@empresa.com: Comunicación interna vía gRPC</span>
+<span class="ln ok" data-note="1">Versión publicada: 1.0.0 (incremento menor; anterior: ninguna)</span>
+<span class="ln"> </span>
+<span class="ln">Cambios (1):</span>
+<span class="ln">  + arch-01JD8K3Q7ZB4M2N6P9R5S1T0VW  arquitectura  nueva  La comunicación entre servicios internos usa gRPC</span>
+<span class="ln"> </span>
+<span class="ln">Aviso: auto-aprobación (eres el autor de la propuesta).</span>
+<span class="ln"> </span>
+<span class="ln">Aviso: sin responsables en arquitectura; defínelos en owners de config.yml.</span>
+<span class="ln"> </span>
+<span class="ln" data-note="2">Las sesiones nuevas de la API y el MCP ya usan la versión 1.0.0; las abiertas siguen en su versión fijada.</span>
+</code></pre>
+          </div>
+          <ol class="notes">
+            <li><span class="note-n" aria-hidden="true">1</span><span>La primera versión siempre es 1.0.0.</span></li>
+            <li><span class="note-n" aria-hidden="true">2</span><span>Nadie cambia de contexto a media sesión.</span></li>
+          </ol>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="agente" class="agent sea-band" aria-labelledby="agent-h">
+  <div class="wrap">
+    <h2 id="agent-h">Conecta tu agente</h2>
+    <p class="section-lede">Configuración genérica para cualquier cliente MCP. Se ejecuta en la raíz del proyecto.</p>
+    <div class="agent-grid">
+      <div class="agent-main">
+        <div class="codeblock">
+          <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="mcp-json" aria-label="Copiar configuración MCP"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+          <pre tabindex="0"><code id="mcp-json">{
+  "mcpServers": {
+    "bitacora": { "command": "bita", "args": ["mcp"] }
+  }
+}</code></pre>
+        </div>
+        <p class="label-line">En Claude Code:</p>
+        <div class="codeblock">
+          <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="mcp-claude" aria-label="Copiar comando para Claude Code"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+          <pre tabindex="0"><code id="mcp-claude">claude mcp add bitacora -- bita mcp</code></pre>
+        </div>
+      </div>
+      <div class="agent-side">
+        <h3>Lo que ve tu agente</h3>
+        <ul class="chips">
+          <li><code>bitacora_index</code></li>
+          <li><code>bitacora_read</code></li>
+          <li><code>bitacora_search</code></li>
+          <li><code>bitacora://index</code> <span class="chip-k">recurso</span></li>
+        </ul>
+        <h3>Fija una versión</h3>
+        <div class="codeblock">
+          <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="mcp-pin" aria-label="Copiar comando para fijar versión"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+          <pre tabindex="0"><code id="mcp-pin">bita mcp --version ^1.2</code></pre>
+        </div>
+        <p class="small">Acepta <code>latest</code>, <code>1.2.3</code>, <code>^1.2</code>, <code>~1.2</code>, <code>1.x</code> y <code>main</code> (el último commit sin publicar).</p>
+        <h3>Modo remoto contra una API compartida</h3>
+        <div class="codeblock">
+          <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="mcp-remote" aria-label="Copiar comando de modo remoto"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+          <pre tabindex="0"><code id="mcp-remote">BITA_TOKEN=bita_... bita mcp --api https://bitacora.empresa.com</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="audit">
+      <div class="audit-copy">
+        <h3>Tokens y auditoría</h3>
+        <p>Cada consumidor recibe un token con sus capas. Y cada sesión deja estela: <code>bita session show</code> muestra la versión y el commit que fijó, las capas que podía leer y cada consulta con las entradas que recibió.</p>
+        <div class="codeblock">
+          <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="tok" aria-label="Copiar comando de creación de token"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+          <pre tabindex="0" id="tok" data-copy="bita token create --name ci --layers publica --expires 90d"><code><span class="pr">$</span> bita token create --name ci --layers publica --expires 90d
+<span class="ok">✔ Token 2dgmgos4 creado para "ci" (rol consumidor, capas: publica, expira 2027-02-26 17:33)</span>
+
+  bita_2dgmgos4_…
+
+Guárdalo ahora: no se vuelve a mostrar.</code></pre>
+        </div>
+        <p class="small">Otros: <code>bita token layers</code>, <code>bita token list</code>, <code>bita token revoke &lt;id&gt;</code>.</p>
+      </div>
+      <figure class="wake">
+        <svg viewBox="0 0 520 300" role="img" aria-labelledby="wake-t">
+          <title id="wake-t">Esquema: la estela de una sesión pasa por la versión fijada, sus capas, una consulta y la entrada que recibió.</title>
+          <path class="wake-line" d="M120 236C200 236 210 150 290 150S380 70 470 60"/>
+          <g class="wake-boat" transform="translate(10 150) scale(.42)"><path class="mast" d="M98 8h5v176h-5z"/><path class="sail-a-sun" d="M100 12C40 30 18 110 44 176h112c26-66 4-146-56-164Z"/><path class="sail-white" d="M86 16c-14 40-18 110-12 160h52c6-50 2-120-12-160-8-4-20-4-28 0Z"/><circle class="sail-disc" cx="100" cy="104" r="42"/><text class="sail-num" x="100" y="112" text-anchor="middle" textLength="66" lengthAdjust="spacingAndGlyphs">1.2.0</text><path class="hull" d="M22 182h156q-8 34-40 40H60q-30-8-38-40Z"/></g>
+          <g class="wake-mark"><circle cx="190" cy="214" r="9"/><text x="206" y="246">fijó 1.2.0 · commit</text></g>
+          <g class="wake-mark"><circle cx="262" cy="158" r="9"/><text x="232" y="196">capas: publica</text></g>
+          <g class="wake-mark"><circle cx="352" cy="118" r="9"/><text x="368" y="142">search «grpc»</text></g>
+          <g class="wake-mark"><circle cx="462" cy="62" r="9"/><text x="330" y="40">recibió arch-01JD8K…</text></g>
+        </svg>
+        <figcaption>Esquema ilustrativo de lo que reconstruye <code>bita session show ses_abcd1234efgh5678</code>.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="descarga" class="download calm" aria-labelledby="dl-h">
+  <div class="wrap">
+    <h2 id="dl-h">Descarga</h2>
+    <p class="section-lede" data-dl-lede>Binarios estáticos publicados en GitHub Releases para Linux y macOS. Cada archivo trae el binario <code>bita</code> junto con <code>LICENSE</code> y <code>NOTICE</code>.</p>
+    <div class="table-wrap">
+      <table class="dl-table">
+        <thead><tr><th scope="col">Plataforma</th><th scope="col">Archivo</th><th scope="col"><span class="sr-only">Descarga</span></th></tr></thead>
+        <tbody id="dl-rows">
+          <tr data-os="linux" data-arch="amd64"><th scope="row">Linux x86_64</th><td><code data-file>bita_&lt;ver&gt;_linux_amd64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para Linux x86_64</span></a></td></tr>
+          <tr data-os="linux" data-arch="arm64"><th scope="row">Linux ARM64</th><td><code data-file>bita_&lt;ver&gt;_linux_arm64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para Linux ARM64</span></a></td></tr>
+          <tr data-os="darwin" data-arch="arm64"><th scope="row">macOS Apple Silicon</th><td><code data-file>bita_&lt;ver&gt;_darwin_arm64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para macOS Apple Silicon</span></a></td></tr>
+          <tr data-os="darwin" data-arch="amd64"><th scope="row">macOS Intel</th><td><code data-file>bita_&lt;ver&gt;_darwin_amd64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para macOS Intel</span></a></td></tr>
+          <tr class="soon" data-os="windows" data-arch="amd64"><th scope="row">Windows</th><td>Sin binario todavía: usa <a href="#instalacion">WSL o compila desde el código</a>.</td><td><span class="badge-soon">Próximamente</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small dl-meta" id="dl-meta"><a id="checksums" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Checksums SHA-256 (<code>checksums.txt</code>)</a> · <span data-dl-size>Cada archivo pesa unos 10&nbsp;MB.</span></p>
+  </div>
+</section>
+
+<section id="instalacion" class="install sea-band" aria-labelledby="inst-h">
+  <div class="wrap">
+    <h2 id="inst-h">Instalación</h2>
+    <p class="section-lede">Requisito: <strong>git</strong>. Bitácora versiona cada paquete en su propio repositorio git, y la aprobación usa tu <code>user.email</code> para identificarte.</p>
+    <div class="accordion">
+      <details open id="acc-script">
+        <summary>Script de instalación (Linux y macOS)</summary>
+        <div class="acc-body">
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="inst-script" aria-label="Copiar comando del script de instalación"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="inst-script" data-script-cmd>curl -fsSL https://raw.githubusercontent.com/MothyLag/bitacora-cli/main/install.sh | sh</code></pre>
+          </div>
+          <p class="small">Detecta tu sistema y arquitectura, descarga la última release, verifica el SHA-256 contra <code>checksums.txt</code> e instala <code>bita</code> en <code>~/.local/bin</code>, sin sudo. Para actualizar, vuelve a ejecutarlo.</p>
+          <p class="label-line">Una versión concreta y otro directorio:</p>
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="inst-script-opts" aria-label="Copiar comando del script con opciones"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="inst-script-opts">curl -fsSL https://raw.githubusercontent.com/MothyLag/bitacora-cli/main/install.sh \
+  | sh -s -- --version v0.1.0 --dir /usr/local/bin</code></pre>
+          </div>
+          <p class="small">También acepta las variables <code>BITA_VERSION</code> y <code>BITA_INSTALL_DIR</code>.</p>
+        </div>
+      </details>
+      <details id="acc-manual">
+        <summary>Linux y macOS (manual)</summary>
+        <div class="acc-body">
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="inst-unix" aria-label="Copiar instalación manual para Linux y macOS"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="inst-unix" data-manual-cmd># Elige OS=linux|darwin y ARCH=amd64|arm64
+curl -fsSL -o bita.tar.gz \
+  https://github.com/MothyLag/bitacora-cli/releases/latest/download/bita_&lt;ver&gt;_&lt;OS&gt;_&lt;ARCH&gt;.tar.gz
+tar -xzf bita.tar.gz bita
+sudo install -m 0755 bita /usr/local/bin/bita
+bita --version</code></pre>
+          </div>
+          <p class="small">Compara el archivo con <code>checksums.txt</code> de la release (<code>sha256sum</code> o <code>shasum -a 256</code>). En macOS, si Gatekeeper bloquea el binario: <code>xattr -d com.apple.quarantine /usr/local/bin/bita</code></p>
+        </div>
+      </details>
+      <details>
+        <summary>Con <code>go install</code></summary>
+        <div class="acc-body">
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="inst-go" aria-label="Copiar comando go install"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="inst-go">go install github.com/mothylag/bitacora-cli/cmd/bita@latest</code></pre>
+          </div>
+          <p class="small">Requiere Go 1.27 o superior.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Windows <span class="badge-soon">Sin binario todavía</span></summary>
+        <div class="acc-body">
+          <p>Aún no se publican binarios para Windows. Mientras tanto, usa el script de instalación dentro de <strong>WSL</strong>, o compila desde el código con Go 1.27+.</p>
+        </div>
+      </details>
+      <details id="acc-source">
+        <summary>Desde el código</summary>
+        <div class="acc-body">
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="inst-src" aria-label="Copiar compilación desde el código"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="inst-src">git clone https://github.com/MothyLag/bitacora-cli.git
+cd bitacora-cli
+go build -o bita ./cmd/bita</code></pre>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>Autocompletado (opcional)</summary>
+        <div class="acc-body">
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="inst-comp" aria-label="Copiar comandos de autocompletado"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="inst-comp">bita completion bash &gt; /etc/bash_completion.d/bita     # bash
+bita completion zsh  &gt; "${fpath[1]}/_bita"               # zsh
+bita completion fish &gt; ~/.config/fish/completions/bita.fish</code></pre>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="docs" class="docs calm" aria-labelledby="docs-h">
+  <div class="wrap">
+    <h2 id="docs-h">Documentación</h2>
+    <p class="section-lede">La fuente de verdad es <code>bita &lt;comando&gt; --help</code>. Esto es la carta de navegación.</p>
+    <div class="accordion docs-acc">
+      <details open>
+        <summary>Referencia de comandos</summary>
+        <div class="acc-body">
+          <div class="table-wrap">
+            <table class="ref">
+              <thead><tr><th scope="col">Comando</th><th scope="col">Qué hace</th><th scope="col">Estado</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>bita init [nombre]</code></th><td>Prepara un paquete en <code>.bitacora/</code>: config, secciones, guía para agentes y repo git propio. Idempotente.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita new &lt;sección&gt;</code></th><td>Crea una entrada desde plantilla con ID estable generado y abre tu editor. Acepta <code>--title</code>, <code>--layer</code> y <code>--no-edit</code>.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita check</code></th><td>Valida todas las entradas y hace una revisión semántica de lo que cambió: contradicciones, duplicados y refinamientos. Con <code>--local</code>, solo validación.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita supersede &lt;id&gt; --by &lt;id&gt;</code></th><td>Marca una entrada como reemplazada (queda como historia) e implica un incremento mayor.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita propose -m &lt;msg&gt;</code></th><td>Convierte los cambios locales en una propuesta, valida entradas y muestra revisores.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita approve [propuesta]</code></th><td>Aprueba (si eres responsable de las secciones), hace merge de tres vías y publica versión.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita clone &lt;origen&gt;</code></th><td>Descarga un paquete existente desde su repositorio git (SSH, HTTPS o ruta local).</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita sync</code></th><td>Trae la versión más reciente del origen e integra la versión actual en tu propuesta en curso.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita resolve</code></th><td>Resuelve conflictos entrada por entrada: tu propuesta, la versión actual o una combinación en el editor.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita mcp</code></th><td>Servidor MCP por stdio, local o remoto con <code>--api</code>.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita serve</code></th><td>API HTTP de consulta con sesiones y tokens.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita token create|list|revoke|layers</code></th><td>Gestión de tokens de consumidores.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita session show &lt;id&gt;</code></th><td>Auditoría de una sesión.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr><th scope="row"><code>bita completion &lt;shell&gt;</code></th><td>Autocompletado.</td><td><span class="badge-on">Disponible</span></td></tr>
+                <tr class="soon"><th scope="row"><code>bita status</code> / <code>bita diff</code></th><td>Cambios locales agrupados por entrada.</td><td><span class="badge-soon">Próximamente</span></td></tr>
+                <tr class="soon"><th scope="row"><code>bita review [propuesta]</code></th><td>Listar y revisar propuestas pendientes con sus hallazgos semánticos.</td><td><span class="badge-soon">Próximamente</span></td></tr>
+                <tr class="soon"><th scope="row"><code>bita history &lt;id&gt;</code></th><td>Evolución de una entrada y su cadena de reemplazos.</td><td><span class="badge-soon">Próximamente</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>Cómo sube la versión</summary>
+        <div class="acc-body">
+          <dl class="semver">
+            <div><dt><span class="digits">2.0.0</span> mayor</dt><dd>Una entrada reemplaza a otra, o se obsoleta o elimina una regla activa.</dd></div>
+            <div><dt><span class="digits">1.1.0</span> menor</dt><dd>Entradas nuevas.</dd></div>
+            <div><dt><span class="digits">1.0.1</span> parche</dt><dd>Ediciones.</dd></div>
+          </dl>
+          <p class="small">La primera versión es 1.0.0.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Revisión semántica con <code>bita check</code></summary>
+        <div class="acc-body">
+          <p>Para cada entrada nueva o modificada, <code>bita check</code> busca entradas relacionadas en todas las secciones (por tags, scope, sección y texto) y un revisor las compara en busca de contradicciones, duplicados y refinamientos. Solo analiza lo que cambió, para mantener el costo bajo. Los hallazgos son sugerencias: nada se aplica sin aprobación humana, y <code>check</code> solo falla si hay entradas inválidas.</p>
+          <p>El revisor se configura en <code>.bitacora/settings.json</code> (clave <code>review</code>):</p>
+          <div class="table-wrap">
+            <table class="ref">
+              <thead><tr><th scope="col">Campo</th><th scope="col">Descripción</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>provider</code></th><td><code>claude</code> (por defecto), <code>command</code> o <code>none</code>.</td></tr>
+                <tr><th scope="row"><code>model</code>, <code>effort</code></th><td>Para <code>claude</code>; por defecto <code>claude-opus-5-5</code> con effort <code>high</code>.</td></tr>
+                <tr><th scope="row"><code>command</code></th><td>Programa externo que recibe y devuelve JSON: cualquier proveedor o modelo local.</td></tr>
+                <tr><th scope="row"><code>minConfidence</code></th><td><code>alta</code>, <code>media</code> (por defecto) o <code>baja</code>.</td></tr>
+                <tr><th scope="row"><code>maxRelated</code></th><td>Entradas relacionadas por entrada (por defecto 5).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small">Con <code>claude</code>, las credenciales vienen de <code>ANTHROPIC_API_KEY</code> o de <code>ant auth login</code>, nunca de flags ni de <code>settings.json</code>. Sin credenciales, <code>check</code> hace la validación local e indica que omitió la revisión semántica.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Formato de una entrada</summary>
+        <div class="acc-body">
+          <p>Un archivo Markdown por entrada en <code>.bitacora/context/&lt;sección&gt;/&lt;id&gt;.md</code>. Cuerpo recomendado: título afirmativo y luego <strong>Contexto</strong>, <strong>Contenido</strong>, <strong>Consecuencias</strong> y <strong>Referencias</strong>.</p>
+          <div class="table-wrap">
+            <table class="ref">
+              <thead><tr><th scope="col">Campo</th><th scope="col">Obligatorio</th><th scope="col">Descripción</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>id</code></th><td>Sí</td><td>Prefijo de sección más ID único (p. ej. <code>arch-01JD8K…</code>). Igual al nombre del archivo.</td></tr>
+                <tr><th scope="row"><code>section</code></th><td>Sí</td><td><code>logica-negocio</code> (<code>bus</code>), <code>decisiones-tecnicas</code> (<code>tech</code>), <code>arquitectura</code> (<code>arch</code>), <code>convenciones</code> (<code>conv</code>).</td></tr>
+                <tr><th scope="row"><code>status</code></th><td>Sí</td><td><code>active</code> o <code>superseded</code>.</td></tr>
+                <tr><th scope="row"><code>layer</code></th><td>Sí</td><td>Capa de visibilidad declarada en <code>config.yml</code> (por defecto <code>publica</code>, <code>socios</code>, <code>interna</code>).</td></tr>
+                <tr><th scope="row"><code>supersedes</code></th><td>No</td><td>IDs que esta entrada reemplaza.</td></tr>
+                <tr><th scope="row"><code>scope</code></th><td>No</td><td>Módulos o servicios donde aplica.</td></tr>
+                <tr><th scope="row"><code>tags</code></th><td>No</td><td>Etiquetas para búsqueda.</td></tr>
+                <tr><th scope="row"><code>author</code></th><td>Sí</td><td>Autor de la versión actual.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="label-line"><code>config.yml</code> de ejemplo:</p>
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="cfg" aria-label="Copiar config.yml de ejemplo"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="cfg">schema: 1
+name: pagos
+sections: [logica-negocio, decisiones-tecnicas, arquitectura, convenciones]
+layers: [publica, socios, interna]</code></pre>
+          </div>
+          <p class="small">Los responsables de sección (<code>owners</code>) también se declaran en <code>config.yml</code>, identificados por el <code>user.email</code> de git; <code>"*"</code> son administradores.</p>
+        </div>
+      </details>
+      <details>
+        <summary>API HTTP</summary>
+        <div class="acc-body">
+          <p>Para CI y bots sin MCP. Base: <code>http://127.0.0.1:7420</code> por defecto. Header obligatorio: <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+          <div class="codeblock">
+            <span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="api-ex" aria-label="Copiar ejemplo de la API HTTP"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-check" aria-hidden="true"><use href="#i-check"/></svg></button><span class="tip" role="status"></span></span>
+            <pre tabindex="0"><code id="api-ex">bita serve                      # escucha en 127.0.0.1:7420
+curl -s -X POST localhost:7420/v1/sessions \
+  -H "Authorization: Bearer $BITA_TOKEN" -d '{"version":"^1"}'
+curl -s "localhost:7420/v1/sessions/&lt;sid&gt;/search?q=grpc" \
+  -H "Authorization: Bearer $BITA_TOKEN"</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table class="ref">
+              <thead><tr><th scope="col">Método</th><th scope="col">Ruta</th><th scope="col">Descripción</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>POST</code></th><td><code>/v1/sessions</code></td><td>Abre sesión. Cuerpo <code>{"version": "^1.2"}</code>.</td></tr>
+                <tr><th scope="row"><code>GET</code></th><td><code>/v1/sessions/{sid}/index</code></td><td>Índice de la versión fijada.</td></tr>
+                <tr><th scope="row"><code>GET</code></th><td><code>/v1/sessions/{sid}/sections/{section}</code></td><td>Entradas de una sección.</td></tr>
+                <tr><th scope="row"><code>GET</code></th><td><code>/v1/sessions/{sid}/entries/{id}</code></td><td>Una entrada.</td></tr>
+                <tr><th scope="row"><code>GET</code></th><td><code>/v1/sessions/{sid}/search?q=&amp;section=&amp;limit=</code></td><td>Búsqueda.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="warn"><strong>Para exponerla en red</strong>, ponla detrás de un proxy con TLS: los tokens nunca deben viajar sin cifrar.</p>
+          <p class="small">El repositorio incluye una colección de Bruno en <code>bruno/</code> con ejemplos de cada ruta y de los errores.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="status sea-band" aria-labelledby="status-h">
+  <div class="wrap status-grid">
+    <div>
+      <h2 id="status-h">Estado del proyecto</h2>
+      <p>Bitácora está en etapa temprana: la primera release, <span class="digits">v0.1.0</span>, ya está publicada. Hoy puedes crear y validar entradas, publicar versiones con propuestas y aprobaciones, compartir el paquete entre tu equipo por git y servir el contexto a tus agentes por MCP o API con tokens y auditoría.</p>
+      <p>No hay servidor central: el paquete se comparte como un repositorio git normal, con <code>bita clone</code> y <code>bita sync</code>.</p>
+    </div>
+    <div class="status-lists">
+      <div>
+        <h3>Navega hoy</h3>
+        <ul class="ticks">
+          <li>Paquetes, entradas desde plantilla, propuestas y aprobaciones</li>
+          <li>Versiones semánticas publicadas</li>
+          <li>Detección semántica de contradicciones con <code>bita check</code></li>
+          <li>Clonar, sincronizar y resolver conflictos entre miembros del equipo</li>
+          <li>Servidor MCP y API HTTP</li>
+          <li>Tokens por capas y auditoría de sesiones</li>
+        </ul>
+      </div>
+      <div>
+        <h3>En el horizonte</h3>
+        <ul class="dashes">
+          <li>Historial de entradas (<code>bita history</code>)</li>
+          <li>Cambios locales por entrada (<code>bita status</code>, <code>bita diff</code>)</li>
+          <li>Revisión de propuestas pendientes (<code>bita review</code>)</li>
+          <li>Binarios para Windows</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="close" aria-labelledby="close-h">
+  <div class="wrap close-inner">
+    <h2 id="close-h">Zarpa con <code>bita</code></h2>
+    <div class="cta-row center">
+      <a class="btn-sail" id="close-download" href="https://github.com/MothyLag/bitacora-cli/releases/latest">
+        <span class="btn-sail-main"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg><span data-dl-label>Descargar <code>bita</code></span></span>
+        <span class="btn-sail-sub" data-dl-platform>Linux y macOS</span>
+      </a>
+      <div class="cta-links">
+        <a href="#descarga">Otras plataformas</a>
+        <a href="https://github.com/MothyLag/bitacora-cli">Ver en GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <p class="foot-brand"><strong>Bitácora</strong> · el comando es <code>bita</code></p>
+    <ul class="foot-links">
+      <li><a href="https://github.com/MothyLag/bitacora-cli">GitHub</a></li>
+      <li>Licencia: <a href="https://github.com/MothyLag/bitacora-cli/blob/main/LICENSE">Apache-2.0</a></li>
+      <li>Versión actual: <a class="digits ver-cells" id="foot-ver" href="https://github.com/MothyLag/bitacora-cli/releases/latest">v0.1.0</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

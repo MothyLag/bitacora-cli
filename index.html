@@ -459,7 +459,7 @@ Guárdalo ahora: no se vuelve a mostrar.</code></pre>
           <tr data-os="linux" data-arch="arm64"><th scope="row">Linux ARM64</th><td><code data-file>bita_&lt;ver&gt;_linux_arm64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para Linux ARM64</span></a></td></tr>
           <tr data-os="darwin" data-arch="arm64"><th scope="row">macOS Apple Silicon</th><td><code data-file>bita_&lt;ver&gt;_darwin_arm64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para macOS Apple Silicon</span></a></td></tr>
           <tr data-os="darwin" data-arch="amd64"><th scope="row">macOS Intel</th><td><code data-file>bita_&lt;ver&gt;_darwin_amd64.tar.gz</code></td><td><a class="dl-link" href="https://github.com/MothyLag/bitacora-cli/releases/latest">Descargar<span class="sr-only"> para macOS Intel</span></a></td></tr>
-          <tr class="soon" data-os="windows" data-arch="amd64"><th scope="row">Windows</th><td>Sin binario todavía: usa <a href="#instalacion">WSL o compila desde el código</a>.</td><td><span class="badge-soon">Próximamente</span></td></tr>
+          <tr data-os="windows" data-arch="amd64"><th scope="row">Windows</th><td>Solo a través de WSL.</td><td><a href="#acc-windows">Ver instalación</a></td></tr>
         </tbody>
       </table>
     </div>
@@ -515,9 +515,9 @@ bita --version</code></pre>
         </div>
       </details>
       <details>
-        <summary>Windows <span class="badge-soon">Sin binario todavía</span></summary>
+        <summary>Windows (WSL)</summary>
         <div class="acc-body">
-          <p>Aún no se publican binarios para Windows. Mientras tanto, usa el script de instalación dentro de <strong>WSL</strong>, o compila desde el código con Go 1.27+.</p>
+          <p id="acc-windows">En Windows, <code>bita</code> se usa a través de <strong>WSL</strong>: abre tu terminal de WSL y sigue las instrucciones de Linux.</p>
         </div>
       </details>
       <details id="acc-source">

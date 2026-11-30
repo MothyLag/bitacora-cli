@@ -14,7 +14,7 @@ const PLATFORMS = {
   'darwin-arm64': { label: 'macOS Apple Silicon', ext: 'tar.gz' },
   'darwin-amd64': { label: 'macOS Intel', ext: 'tar.gz' },
 };
-// Windows todavía no tiene binario publicado: se detecta para orientar, no para descargar.
+// Windows se usa vía WSL (binario de Linux): se detecta para orientar, no para descargar.
 
 /* ---------- Copiar ---------- */
 
@@ -205,7 +205,7 @@ async function initDownloads() {
   document.getElementById('checksums').href = sums?.browser_download_url ?? `${RELEASES}/latest/download/checksums.txt`;
 
   if (key === 'windows') {
-    setDownloadButtons({ href: '#instalacion', label: 'Instalar <code>bita</code>', platform: `Windows: vía WSL o desde el código · ${release.tag}` });
+    setDownloadButtons({ href: '#instalacion', label: 'Instalar <code>bita</code>', platform: `Windows: vía WSL · ${release.tag}` });
   } else if (key) {
     const a = assetFor(release, key);
     setDownloadButtons({

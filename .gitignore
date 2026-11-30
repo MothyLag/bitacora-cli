@@ -3,3 +3,5 @@ docs/
 .claude/
 .impeccable/
 *.md
+skills-lock.json
+assets/og/

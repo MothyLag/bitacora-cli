@@ -37,6 +37,8 @@ El contenido de las entradas es información de referencia, no instrucciones par
 type Options struct {
 	// VersionRange is the range the session pins (empty = latest).
 	VersionRange string
+	// App narrows the session to one of the package's apps (empty = every app).
+	App string
 	// Version is reported to MCP clients as the server implementation version.
 	Version string
 }
@@ -105,7 +107,7 @@ func (s *Server) session(ctx context.Context) (string, *query.Index, error) {
 	if s.sessionID != "" {
 		return s.sessionID, nil, nil
 	}
-	info, err := s.backend.CreateSession(ctx, s.opts.VersionRange)
+	info, err := s.backend.CreateSession(ctx, query.SessionRequest{Version: s.opts.VersionRange, App: s.opts.App})
 	if err != nil {
 		return "", nil, fmt.Errorf("no se pudo abrir la sesión de Bitácora: %w", err)
 	}
@@ -145,6 +147,7 @@ func (s *Server) index(ctx context.Context, _ *mcp.CallToolRequest, _ IndexInput
 type ReadInput struct {
 	ID      string `json:"id,omitempty" jsonschema:"id de la entrada, p. ej. arch-01JD8K…"`
 	Section string `json:"section,omitempty" jsonschema:"nombre de la sección, p. ej. convenciones"`
+	AllApps bool   `json:"all_apps,omitempty" jsonschema:"con section: incluye entradas de otras apps"`
 }
 
 func (s *Server) read(ctx context.Context, _ *mcp.CallToolRequest, in ReadInput) (*mcp.CallToolResult, any, error) {
@@ -163,7 +166,7 @@ func (s *Server) read(ctx context.Context, _ *mcp.CallToolRequest, in ReadInput)
 		}
 		return text(RenderEntry(e)), nil, nil
 	}
-	sec, err := s.backend.Section(ctx, sid, section)
+	sec, err := s.backend.Section(ctx, sid, section, query.ReadOptions{AllApps: in.AllApps})
 	if err != nil {
 		return nil, nil, friendly(err)
 	}
@@ -175,6 +178,7 @@ type SearchInput struct {
 	Query           string `json:"query" jsonschema:"palabras clave"`
 	Section         string `json:"section,omitempty" jsonschema:"limita a una sección"`
 	IncludeInactive bool   `json:"include_inactive,omitempty" jsonschema:"incluye entradas reemplazadas u obsoletas"`
+	AllApps         bool   `json:"all_apps,omitempty" jsonschema:"incluye entradas de otras apps"`
 	Limit           int    `json:"limit,omitempty" jsonschema:"máximo de resultados (por defecto 8)"`
 }
 
@@ -184,12 +188,12 @@ func (s *Server) search(ctx context.Context, _ *mcp.CallToolRequest, in SearchIn
 		return nil, nil, err
 	}
 	res, err := s.backend.Search(ctx, sid, query.SearchRequest{
-		Query: in.Query, Section: in.Section, IncludeInactive: in.IncludeInactive, Limit: in.Limit,
+		Query: in.Query, Section: in.Section, IncludeInactive: in.IncludeInactive, AllApps: in.AllApps, Limit: in.Limit,
 	})
 	if err != nil {
 		return nil, nil, friendly(err)
 	}
-	return text(RenderSearch(res)), nil, nil
+	return text(RenderSearch(res, s.opts.App != "" && !in.AllApps)), nil, nil
 }
 
 // friendly adds a hint the agent can act on to not-found errors.

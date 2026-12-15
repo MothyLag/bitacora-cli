@@ -109,6 +109,8 @@ Reglas:
 - Prioriza la precisión: un falso positivo cuesta la atención del revisor.
   Si dudas, no lo reportes o usa confianza baja.
 - Entradas con scope distinto y que no se solapan no se contradicen.
+- apps indica a qué apps del proyecto aplica una entrada (sin apps: a todas).
+  Entradas de apps distintas no se contradicen.
 - Que dos entradas traten el mismo tema no es un hallazgo.
 - explanation: una o dos frases en español, concretas, citando lo que choca.
 - suggestion: una acción concreta en español, con los ids involucrados.
@@ -145,6 +147,7 @@ type promptEntry struct {
 	ID      string   `json:"id"`
 	Section string   `json:"section"`
 	Scope   []string `json:"scope,omitempty"`
+	Apps    []string `json:"apps,omitempty"`
 	Tags    []string `json:"tags,omitempty"`
 	Title   string   `json:"title"`
 	Body    string   `json:"body"`
@@ -152,7 +155,7 @@ type promptEntry struct {
 
 func toPrompt(item Item) (string, error) {
 	conv := func(e *bitpkg.Entry) promptEntry {
-		return promptEntry{ID: e.ID, Section: e.Section, Scope: e.Scope, Tags: e.Tags, Title: e.Title, Body: e.Body}
+		return promptEntry{ID: e.ID, Section: e.Section, Scope: e.Scope, Apps: e.Apps, Tags: e.Tags, Title: e.Title, Body: e.Body}
 	}
 	payload := struct {
 		Changed promptEntry   `json:"entrada_cambiada"`

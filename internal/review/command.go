@@ -23,7 +23,7 @@ const CommandProtocol = 1
 //
 //	{"version": 1, "items": [{"entry": {...}, "related": [{...}, ...]}, ...]}
 //
-// where each entry has id, section, status, layer, scope, tags, author,
+// where each entry has id, section, status, layer, scope, apps, tags, author,
 // title and body, and must print on stdout
 //
 //	{"findings": [{"kind": "contradiccion|duplicado|refinamiento",

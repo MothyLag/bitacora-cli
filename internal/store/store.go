@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 	version     TEXT NOT NULL,
 	commit_sha  TEXT NOT NULL,
 	layers      TEXT NOT NULL,
-	created_at  INTEGER NOT NULL
+	created_at  INTEGER NOT NULL,
+	app         TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS audit (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -124,7 +125,33 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
-	return nil
+	// Columns added after the first release; CREATE TABLE IF NOT EXISTS does not
+	// add them to an existing database.
+	return s.addColumn("sessions", "app", "TEXT NOT NULL DEFAULT ''")
+}
+
+// addColumn adds column to table unless it is already there.
+func (s *Store) addColumn(table, column, def string) error {
+	rows, err := s.db.Query(`SELECT name FROM pragma_table_info(?)`, table)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	_, err = s.db.Exec("ALTER TABLE " + table + " ADD COLUMN " + column + " " + def)
+	return err
 }
 
 // --- tokens -----------------------------------------------------------------
@@ -297,7 +324,9 @@ type Session struct {
 	// Commit is the package repo commit every query of the session reads.
 	Commit string `json:"commit"`
 	// Layers are the layers the consumer could read when the session started.
-	Layers    []string  `json:"layers"`
+	Layers []string `json:"layers"`
+	// App is the app the session was opened for ("" = every app).
+	App       string    `json:"app,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -309,8 +338,8 @@ func (s *Store) CreateSession(sess *Session) error {
 	}
 	sess.ID = "ses_" + id
 	sess.CreatedAt = s.now().UTC().Truncate(time.Second)
-	_, err = s.db.Exec(`INSERT INTO sessions (id, consumer, package, range, version, commit_sha, layers, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		sess.ID, sess.Consumer, sess.Package, sess.Range, sess.Version, sess.Commit, encodeList(sess.Layers), sess.CreatedAt.Unix())
+	_, err = s.db.Exec(`INSERT INTO sessions (id, consumer, package, range, version, commit_sha, layers, created_at, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sess.ID, sess.Consumer, sess.Package, sess.Range, sess.Version, sess.Commit, encodeList(sess.Layers), sess.CreatedAt.Unix(), sess.App)
 	return err
 }
 
@@ -321,8 +350,8 @@ func (s *Store) GetSession(id string) (*Session, error) {
 		layers  string
 		created int64
 	)
-	err := s.db.QueryRow(`SELECT id, consumer, package, range, version, commit_sha, layers, created_at FROM sessions WHERE id = ?`, id).
-		Scan(&sess.ID, &sess.Consumer, &sess.Package, &sess.Range, &sess.Version, &sess.Commit, &layers, &created)
+	err := s.db.QueryRow(`SELECT id, consumer, package, range, version, commit_sha, layers, created_at, app FROM sessions WHERE id = ?`, id).
+		Scan(&sess.ID, &sess.Consumer, &sess.Package, &sess.Range, &sess.Version, &sess.Commit, &layers, &created, &sess.App)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("sesión %q: %w", id, ErrNotFound)
 	}

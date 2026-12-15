@@ -151,7 +151,7 @@ func (s *Service) session(p Principal, id string) (*store.Session, view, error) 
 			layers[l] = true
 		}
 	}
-	return sess, view{snap: snap, layers: layers}, nil
+	return sess, view{snap: snap, layers: layers, app: sess.App}, nil
 }
 
 func (s *Service) audit(p Principal, sessionID, op, target string, results []string) error {
@@ -165,7 +165,8 @@ func (s *Service) audit(p Principal, sessionID, op, target string, results []str
 }
 
 // CreateSession implements Backend for principal p.
-func (s *Service) CreateSession(p Principal, versionRange string) (*SessionInfo, error) {
+func (s *Service) CreateSession(p Principal, req SessionRequest) (*SessionInfo, error) {
+	versionRange := req.Version
 	ver, sha, err := s.resolve(versionRange)
 	if err != nil {
 		return nil, err
@@ -173,6 +174,11 @@ func (s *Service) CreateSession(p Principal, versionRange string) (*SessionInfo,
 	snap, err := s.snapshot(sha)
 	if err != nil {
 		return nil, err
+	}
+	if req.App != "" {
+		if err := snap.Config.ValidateApps([]string{req.App}); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrBadRequest, err)
+		}
 	}
 	var layers []string
 	for _, l := range snap.Config.Layers {
@@ -186,7 +192,7 @@ func (s *Service) CreateSession(p Principal, versionRange string) (*SessionInfo,
 	}
 	sess := &store.Session{
 		Consumer: p.Consumer, Package: snap.Config.Name, Range: rng,
-		Version: ver, Commit: sha, Layers: layers,
+		Version: ver, Commit: sha, Layers: layers, App: req.App,
 	}
 	if err := s.store.CreateSession(sess); err != nil {
 		return nil, err
@@ -195,7 +201,7 @@ func (s *Service) CreateSession(p Principal, versionRange string) (*SessionInfo,
 	if err != nil {
 		return nil, err
 	}
-	return &SessionInfo{SessionID: sess.ID, Package: sess.Package, Version: ver, Commit: sha, Index: idx}, nil
+	return &SessionInfo{SessionID: sess.ID, Package: sess.Package, Version: ver, Commit: sha, App: sess.App, Index: idx}, nil
 }
 
 // Index implements Backend for principal p.
@@ -204,7 +210,7 @@ func (s *Service) Index(p Principal, sessionID string) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	idx := &Index{SessionID: sess.ID, Package: sess.Package, Version: sess.Version, Commit: sess.Commit,
+	idx := &Index{SessionID: sess.ID, Package: sess.Package, Version: sess.Version, Commit: sess.Commit, App: sess.App,
 		Critical: []IndexEntry{}, Sections: []IndexSection{}}
 	bySection := map[string]*IndexSection{}
 	for _, name := range v.snap.Config.Sections {
@@ -214,7 +220,7 @@ func (s *Service) Index(p Principal, sessionID string) (*Index, error) {
 		bySection[idx.Sections[i].Name] = &idx.Sections[i]
 	}
 	var listed []string
-	for _, e := range v.entries() {
+	for _, e := range v.appEntries(false) {
 		if e.Status != bitpkg.StatusActive {
 			continue
 		}
@@ -230,7 +236,7 @@ func (s *Service) Index(p Principal, sessionID string) (*Index, error) {
 }
 
 // Section implements Backend for principal p.
-func (s *Service) Section(p Principal, sessionID, name string) (*SectionContent, error) {
+func (s *Service) Section(p Principal, sessionID, name string, opts ReadOptions) (*SectionContent, error) {
 	sess, v, err := s.session(p, sessionID)
 	if err != nil {
 		return nil, err
@@ -241,13 +247,17 @@ func (s *Service) Section(p Principal, sessionID, name string) (*SectionContent,
 	out := &SectionContent{SessionID: sess.ID, Version: sess.Version, Name: name,
 		Description: bitpkg.SectionDescription(name), Entries: []*bitpkg.Entry{}}
 	var ids []string
-	for _, e := range v.entries() {
+	for _, e := range v.appEntries(opts.AllApps) {
 		if e.Section == name && e.Status == bitpkg.StatusActive {
 			out.Entries = append(out.Entries, e)
 			ids = append(ids, e.ID)
 		}
 	}
-	return out, s.audit(p, sess.ID, "section", name, ids)
+	target := name
+	if opts.AllApps && v.app != "" {
+		target += allAppsNote
+	}
+	return out, s.audit(p, sess.ID, "section", target, ids)
 }
 
 // Entry implements Backend for principal p.
@@ -280,7 +290,7 @@ func (s *Service) Search(p Principal, sessionID string, req SearchRequest) (*Sea
 	if req.Section != "" && !bitpkgContains(v.snap.Config.Sections, req.Section) {
 		return nil, fmt.Errorf("sección %q: %w", req.Section, ErrNotFound)
 	}
-	hits := search(v.entries(), req)
+	hits := search(v.appEntries(req.AllApps), req)
 	ids := make([]string, len(hits))
 	for i, h := range hits {
 		ids[i] = h.ID
@@ -289,9 +299,15 @@ func (s *Service) Search(p Principal, sessionID string, req SearchRequest) (*Sea
 	if req.Section != "" {
 		target += " [sección " + req.Section + "]"
 	}
+	if req.AllApps && v.app != "" {
+		target += allAppsNote
+	}
 	out := &SearchResults{SessionID: sess.ID, Version: sess.Version, Query: req.Query, Hits: hits}
 	return out, s.audit(p, sess.ID, "search", target, ids)
 }
+
+// allAppsNote marks in the audit a read that lifted the session's app filter.
+const allAppsNote = " [todas las apps]"
 
 func bitpkgContains(list []string, s string) bool {
 	for _, x := range list {
@@ -308,12 +324,12 @@ type boundBackend struct {
 	p Principal
 }
 
-func (b *boundBackend) CreateSession(_ context.Context, r string) (*SessionInfo, error) {
+func (b *boundBackend) CreateSession(_ context.Context, r SessionRequest) (*SessionInfo, error) {
 	return b.s.CreateSession(b.p, r)
 }
 func (b *boundBackend) Index(_ context.Context, id string) (*Index, error) { return b.s.Index(b.p, id) }
-func (b *boundBackend) Section(_ context.Context, id, name string) (*SectionContent, error) {
-	return b.s.Section(b.p, id, name)
+func (b *boundBackend) Section(_ context.Context, id, name string, opts ReadOptions) (*SectionContent, error) {
+	return b.s.Section(b.p, id, name, opts)
 }
 func (b *boundBackend) Entry(_ context.Context, id, entryID string) (*EntryContent, error) {
 	return b.s.Entry(b.p, id, entryID)

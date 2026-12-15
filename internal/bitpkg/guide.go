@@ -46,6 +46,7 @@ type guideData struct {
 	DefaultLayer   string
 	ExampleID      string
 	ExampleSection string
+	Apps           []string
 }
 
 // GuidePath returns the path of the agents guide for the project at root.
@@ -57,6 +58,7 @@ func RenderGuide(cfg *Config, s *Settings) ([]byte, error) {
 		Name:       cfg.Name,
 		ContextDir: filepath.ToSlash(filepath.Join(Dir, filepath.Clean(s.ContextDir))),
 		Layers:     cfg.Layers,
+		Apps:       cfg.Apps,
 		// Layers are listed from most to least public; the last is the most restrictive.
 		DefaultLayer: cfg.Layers[len(cfg.Layers)-1],
 	}

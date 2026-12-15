@@ -90,6 +90,39 @@ func TestCreateEntryErrors(t *testing.T) {
 	if _, _, err := CreateEntry(dir, cfg, s, NewEntryOptions{Section: "arquitectura", Author: "a@b.c", Title: "a\nb"}); err == nil {
 		t.Fatal("multi-line title accepted")
 	}
+	if _, _, err := CreateEntry(dir, cfg, s, NewEntryOptions{Section: "arquitectura", Author: "a@b.c", Apps: []string{"api"}}); err == nil {
+		t.Fatal("app accepted without config.apps")
+	}
+}
+
+func TestCreateEntryWithApps(t *testing.T) {
+	dir, cfg, s := pkgWithConfig(t)
+	cfg.Apps = []string{"api", "web"}
+	id, path, err := CreateEntry(dir, cfg, s, NewEntryOptions{Section: "arquitectura", Author: "a@b.c", Apps: []string{"api", "web"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), "apps: [api, web]") {
+		t.Fatalf("entry:\n%s", data)
+	}
+	set, err := LoadEntries(dir, cfg, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Problems) > 0 || strings.Join(set.ByID[id].Apps, ",") != "api,web" {
+		t.Fatalf("problems %v entry %+v", set.Problems, set.ByID[id])
+	}
+	_, path, err = CreateEntry(dir, cfg, s, NewEntryOptions{Section: "arquitectura", Author: "a@b.c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), "apps: []") {
+		t.Fatalf("a package with apps should offer the field:\n%s", data)
+	}
+	if _, _, err := CreateEntry(dir, cfg, s, NewEntryOptions{Section: "arquitectura", Author: "a@b.c", Apps: []string{"mobile"}}); err == nil || !strings.Contains(err.Error(), "mobile") {
+		t.Fatalf("undeclared app: %v", err)
+	}
 }
 
 func writeEntry(t *testing.T, dir, section, id, front, body string) string {

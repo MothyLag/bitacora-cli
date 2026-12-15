@@ -126,9 +126,9 @@ func sessionPath(id string, parts ...string) string {
 }
 
 // CreateSession implements query.Backend.
-func (c *Client) CreateSession(ctx context.Context, versionRange string) (*query.SessionInfo, error) {
+func (c *Client) CreateSession(ctx context.Context, req query.SessionRequest) (*query.SessionInfo, error) {
 	var out query.SessionInfo
-	err := c.do(ctx, http.MethodPost, "/v1/sessions", nil, CreateSessionRequest{Version: versionRange}, &out)
+	err := c.do(ctx, http.MethodPost, "/v1/sessions", nil, CreateSessionRequest{Version: req.Version, App: req.App}, &out)
 	return &out, err
 }
 
@@ -139,9 +139,13 @@ func (c *Client) Index(ctx context.Context, sid string) (*query.Index, error) {
 }
 
 // Section implements query.Backend.
-func (c *Client) Section(ctx context.Context, sid, section string) (*query.SectionContent, error) {
+func (c *Client) Section(ctx context.Context, sid, section string, opts query.ReadOptions) (*query.SectionContent, error) {
+	var q url.Values
+	if opts.AllApps {
+		q = url.Values{"all_apps": {"true"}}
+	}
 	var out query.SectionContent
-	return &out, c.do(ctx, http.MethodGet, sessionPath(sid, "sections", section), nil, nil, &out)
+	return &out, c.do(ctx, http.MethodGet, sessionPath(sid, "sections", section), q, nil, &out)
 }
 
 // Entry implements query.Backend.
@@ -158,6 +162,9 @@ func (c *Client) Search(ctx context.Context, sid string, req query.SearchRequest
 	}
 	if req.IncludeInactive {
 		q.Set("include_inactive", "true")
+	}
+	if req.AllApps {
+		q.Set("all_apps", "true")
 	}
 	if req.Limit > 0 {
 		q.Set("limit", strconv.Itoa(req.Limit))

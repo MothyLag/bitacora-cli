@@ -104,7 +104,7 @@ func TestSessionPinsVersion(t *testing.T) {
 	f.commit("v1.0.0")
 	p := consumer("publica")
 
-	info, err := f.svc.CreateSession(p, "^1")
+	info, err := f.svc.CreateSession(p, SessionRequest{Version: "^1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,14 +123,14 @@ func TestSessionPinsVersion(t *testing.T) {
 	if e.Entry.Title != "La comunicación interna usa gRPC" || e.Version != "1.0.0" {
 		t.Fatalf("session saw a newer version: %+v", e.Entry)
 	}
-	info2, err := f.svc.CreateSession(p, "")
+	info2, err := f.svc.CreateSession(p, SessionRequest{})
 	if err != nil || info2.Version != "1.1.0" {
 		t.Fatalf("latest = %+v, %v", info2, err)
 	}
-	if _, err := f.svc.CreateSession(p, "^2"); !errors.Is(err, ErrNoVersion) {
+	if _, err := f.svc.CreateSession(p, SessionRequest{Version: "^2"}); !errors.Is(err, ErrNoVersion) {
 		t.Fatalf("want ErrNoVersion, got %v", err)
 	}
-	if _, err := f.svc.CreateSession(p, ">=1"); !errors.Is(err, ErrBadRequest) {
+	if _, err := f.svc.CreateSession(p, SessionRequest{Version: ">=1"}); !errors.Is(err, ErrBadRequest) {
 		t.Fatalf("want ErrBadRequest, got %v", err)
 	}
 }
@@ -139,7 +139,7 @@ func TestUnpublishedFallsBackToMain(t *testing.T) {
 	f := setup(t)
 	f.baseEntries()
 	f.commit("")
-	info, err := f.svc.CreateSession(LocalPrincipal(), "")
+	info, err := f.svc.CreateSession(LocalPrincipal(), SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestLayerFiltering(t *testing.T) {
 	f.baseEntries()
 	f.commit("v1.0.0")
 	p := consumer("publica")
-	info, err := f.svc.CreateSession(p, "")
+	info, err := f.svc.CreateSession(p, SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestLayerFiltering(t *testing.T) {
 	if _, err := f.svc.Entry(p, info.SessionID, "bus-int"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("internal entry readable: %v", err)
 	}
-	sec, err := f.svc.Section(p, info.SessionID, "logica-negocio")
+	sec, err := f.svc.Section(p, info.SessionID, "logica-negocio", ReadOptions{})
 	if err != nil || len(sec.Entries) != 0 {
 		t.Fatalf("section leaked: %+v, %v", sec, err)
 	}
@@ -188,7 +188,7 @@ func TestLayerFiltering(t *testing.T) {
 		t.Fatalf("search leaked: %+v, %v", res, err)
 	}
 	// The owner sees everything.
-	local, err := f.svc.CreateSession(LocalPrincipal(), "")
+	local, err := f.svc.CreateSession(LocalPrincipal(), SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestSessionBelongsToConsumer(t *testing.T) {
 	f := setup(t)
 	f.baseEntries()
 	f.commit("")
-	info, err := f.svc.CreateSession(consumer("publica"), "")
+	info, err := f.svc.CreateSession(consumer("publica"), SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestSearchAndSupersede(t *testing.T) {
 	f.baseEntries()
 	f.commit("")
 	p := LocalPrincipal()
-	info, err := f.svc.CreateSession(p, "")
+	info, err := f.svc.CreateSession(p, SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestInvalidEntriesAreSkipped(t *testing.T) {
 	f.commit("")
 	var warned []string
 	f.svc.OnWarnings = func(_ string, w []string) { warned = w }
-	info, err := f.svc.CreateSession(LocalPrincipal(), "")
+	info, err := f.svc.CreateSession(LocalPrincipal(), SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestAuditReconstructsSession(t *testing.T) {
 	f.baseEntries()
 	f.commit("v1.0.0")
 	p := consumer("publica")
-	info, err := f.svc.CreateSession(p, "")
+	info, err := f.svc.CreateSession(p, SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,5 +293,100 @@ func TestAuditReconstructsSession(t *testing.T) {
 	want := "index::tech-new,arch-pub | entry:arch-pub:arch-pub | entry:bus-int: | search:gRPC:arch-pub,tech-new"
 	if got != want {
 		t.Fatalf("audit:\n got %s\nwant %s", got, want)
+	}
+}
+
+// withApps declares apps in config.yml and writes one global entry plus one
+// entry per app.
+func (f *fixture) withApps() {
+	f.t.Helper()
+	cfg, err := bitpkg.LoadConfig(f.root)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	cfg.Apps = []string{"api", "web"}
+	if err := bitpkg.SaveConfig(f.root, cfg); err != nil {
+		f.t.Fatal(err)
+	}
+	f.write(entrySpec{id: "conv-all", section: "convenciones", layer: "publica", extra: "critical: true\n",
+		body: "# Los commits siguen Conventional Commits\n\nAplica a todo el proyecto."})
+	f.write(entrySpec{id: "conv-api", section: "convenciones", layer: "publica", extra: "apps: [api]\ncritical: true\n",
+		body: "# Los errores del API usan RFC 7807\n\nFormato problem+json."})
+	f.write(entrySpec{id: "conv-web", section: "convenciones", layer: "publica", extra: "apps: [web]\n",
+		body: "# Los formularios del web validan con zod\n\nValidación de formularios."})
+}
+
+func indexIDs(idx *Index) (entries, critical string) {
+	var e, c []string
+	for _, s := range idx.Sections {
+		for _, ie := range s.Entries {
+			e = append(e, ie.ID)
+		}
+	}
+	for _, ie := range idx.Critical {
+		c = append(c, ie.ID)
+	}
+	return strings.Join(e, ","), strings.Join(c, ",")
+}
+
+func TestAppFiltering(t *testing.T) {
+	f := setup(t)
+	f.withApps()
+	f.commit("v1.0.0")
+	p := consumer("publica")
+
+	info, err := f.svc.CreateSession(p, SessionRequest{App: "api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.App != "api" || info.Index.App != "api" {
+		t.Fatalf("session app = %q, index app = %q", info.App, info.Index.App)
+	}
+	entries, critical := indexIDs(info.Index)
+	if entries != "conv-all,conv-api" || critical != "conv-all,conv-api" {
+		t.Fatalf("index entries %q critical %q", entries, critical)
+	}
+	sec, err := f.svc.Section(p, info.SessionID, "convenciones", ReadOptions{})
+	if err != nil || len(sec.Entries) != 2 {
+		t.Fatalf("section = %+v, %v", sec, err)
+	}
+	sec, err = f.svc.Section(p, info.SessionID, "convenciones", ReadOptions{AllApps: true})
+	if err != nil || len(sec.Entries) != 3 {
+		t.Fatalf("section with all apps = %+v, %v", sec, err)
+	}
+	res, err := f.svc.Search(p, info.SessionID, SearchRequest{Query: "formularios zod"})
+	if err != nil || len(res.Hits) != 0 {
+		t.Fatalf("search leaked another app: %+v, %v", res, err)
+	}
+	res, err = f.svc.Search(p, info.SessionID, SearchRequest{Query: "formularios zod", AllApps: true})
+	if err != nil || len(res.Hits) != 1 || res.Hits[0].ID != "conv-web" {
+		t.Fatalf("search with all apps = %+v, %v", res, err)
+	}
+	// Reading by id is explicit: it works for any app.
+	if _, err := f.svc.Entry(p, info.SessionID, "conv-web"); err != nil {
+		t.Fatalf("entry of another app by id: %v", err)
+	}
+	evs, err := f.store.SessionAudit(info.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(evs[len(evs)-2].Target, "todas las apps") {
+		t.Fatalf("audit should record all-apps searches: %+v", evs[len(evs)-2])
+	}
+
+	// Without an app the session sees every app, as before.
+	all, err := f.svc.CreateSession(p, SessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := indexIDs(all.Index); entries != "conv-all,conv-api,conv-web" {
+		t.Fatalf("session without app: %q", entries)
+	}
+	if _, err := f.svc.CreateSession(p, SessionRequest{App: "mobile"}); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("undeclared app: want ErrBadRequest, got %v", err)
+	}
+	got, err := f.store.GetSession(info.SessionID)
+	if err != nil || got.App != "api" {
+		t.Fatalf("stored session = %+v, %v", got, err)
 	}
 }

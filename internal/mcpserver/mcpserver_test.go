@@ -135,3 +135,43 @@ func TestBadRangeIsReportedAndRetried(t *testing.T) {
 		t.Fatalf("got %v %s", isErr, msg)
 	}
 }
+
+func TestAppSession(t *testing.T) {
+	p := testpkg.New(t)
+	p.WithApps("v1.1.0")
+	cs := connect(t, p.Svc.For(query.LocalPrincipal()), Options{App: "api"})
+
+	idx, isErr := call(t, cs, ToolIndex, nil)
+	if isErr || !strings.Contains(idx, "App: api") || !strings.Contains(idx, "all_apps") ||
+		!strings.Contains(idx, "conv-api") || !strings.Contains(idx, "conv-all") || strings.Contains(idx, "conv-web") {
+		t.Fatalf("index:\n%s", idx)
+	}
+	sec, _ := call(t, cs, ToolRead, map[string]any{"section": "convenciones"})
+	if strings.Contains(sec, "zod") {
+		t.Fatalf("section leaked another app:\n%s", sec)
+	}
+	sec, _ = call(t, cs, ToolRead, map[string]any{"section": "convenciones", "all_apps": true})
+	if !strings.Contains(sec, "zod") || !strings.Contains(sec, "apps: web") {
+		t.Fatalf("section with all apps:\n%s", sec)
+	}
+	found, _ := call(t, cs, ToolSearch, map[string]any{"query": "formularios zod"})
+	if strings.Contains(found, "conv-web") || !strings.Contains(found, "all_apps") {
+		t.Fatalf("search should hide other apps and say how to see them:\n%s", found)
+	}
+	found, _ = call(t, cs, ToolSearch, map[string]any{"query": "formularios zod", "all_apps": true})
+	if !strings.Contains(found, "conv-web") || !strings.Contains(found, "apps: web") {
+		t.Fatalf("search with all apps:\n%s", found)
+	}
+	if msg, isErr := call(t, cs, ToolRead, map[string]any{"id": "conv-web"}); isErr || !strings.Contains(msg, "zod") {
+		t.Fatalf("read by id: %v %s", isErr, msg)
+	}
+}
+
+func TestUndeclaredApp(t *testing.T) {
+	p := testpkg.New(t)
+	p.WithApps("v1.1.0")
+	cs := connect(t, p.Svc.For(query.LocalPrincipal()), Options{App: "mobile"})
+	if msg, isErr := call(t, cs, ToolIndex, nil); !isErr || !strings.Contains(msg, "mobile") {
+		t.Fatalf("got %v %s", isErr, msg)
+	}
+}

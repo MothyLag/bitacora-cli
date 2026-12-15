@@ -74,3 +74,49 @@ func TestEntryValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestEntryApps(t *testing.T) {
+	e, err := ParseEntry([]byte("---\nid: arch-1\nsection: arquitectura\nstatus: active\nlayer: interna\napps: [api, web]\nauthor: a\n---\n# T\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(e.Apps, ",") != "api,web" {
+		t.Fatalf("apps = %v", e.Apps)
+	}
+	withApps := NewConfig("p")
+	withApps.Apps = []string{"api", "web", "mobile"}
+	if err := e.Validate(withApps, "arquitectura", "arch-1.md"); err != nil {
+		t.Fatalf("declared apps: %v", err)
+	}
+	if err := e.Validate(NewConfig("p"), "arquitectura", "arch-1.md"); err == nil {
+		t.Fatal("apps without config.apps should fail")
+	}
+	e.Apps = StringList{"api", "worker"}
+	if err := e.Validate(withApps, "arquitectura", "arch-1.md"); err == nil || !strings.Contains(err.Error(), "worker") {
+		t.Fatalf("undeclared app should fail naming it, got %v", err)
+	}
+	if !e.AppliesTo("api") || e.AppliesTo("mobile") {
+		t.Fatal("AppliesTo should match the entry's apps")
+	}
+	e.Apps = nil
+	if !e.AppliesTo("mobile") || !e.AppliesTo("") {
+		t.Fatal("an entry without apps applies to every app")
+	}
+}
+
+func TestConfigApps(t *testing.T) {
+	c := NewConfig("p")
+	if err := c.Validate(); err != nil {
+		t.Fatalf("apps are optional: %v", err)
+	}
+	c.Apps = []string{"api", "web"}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]string{{"api", "api"}, {"Web"}, {""}} {
+		c.Apps = bad
+		if err := c.Validate(); err == nil {
+			t.Errorf("apps %q should be invalid", bad)
+		}
+	}
+}

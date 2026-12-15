@@ -44,7 +44,7 @@ func TestEndToEnd(t *testing.T) {
 	ctx := context.Background()
 	c := client(t, srv.URL, token(t, p.Store, "publica"))
 
-	info, err := c.CreateSession(ctx, "^1")
+	info, err := c.CreateSession(ctx, query.SessionRequest{Version: "^1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestEndToEnd(t *testing.T) {
 	if err != nil || e.Entry.Status != "superseded" || e.SupersededBy[0] != "tech-new" {
 		t.Fatalf("entry = %+v, %v", e, err)
 	}
-	sec, err := c.Section(ctx, info.SessionID, "decisiones-tecnicas")
+	sec, err := c.Section(ctx, info.SessionID, "decisiones-tecnicas", query.ReadOptions{})
 	if err != nil || len(sec.Entries) != 1 || sec.Entries[0].ID != "tech-new" {
 		t.Fatalf("section = %+v, %v", sec, err)
 	}
@@ -66,7 +66,7 @@ func TestEndToEnd(t *testing.T) {
 	if err != nil || len(res.Hits) != 1 {
 		t.Fatalf("search = %+v, %v", res, err)
 	}
-	if _, err := c.CreateSession(ctx, "^9"); !errors.Is(err, query.ErrNoVersion) {
+	if _, err := c.CreateSession(ctx, query.SessionRequest{Version: "^9"}); !errors.Is(err, query.ErrNoVersion) {
 		t.Fatalf("want ErrNoVersion, got %v", err)
 	}
 	if _, err := c.Search(ctx, info.SessionID, query.SearchRequest{Query: ""}); !errors.Is(err, query.ErrBadRequest) {
@@ -86,7 +86,7 @@ func TestAuthRequired(t *testing.T) {
 	tok := token(t, p.Store, "publica")
 
 	bad := client(t, srv.URL, "bita_nope_nope")
-	if _, err := bad.CreateSession(ctx, ""); !errors.Is(err, ErrUnauthorized) {
+	if _, err := bad.CreateSession(ctx, query.SessionRequest{}); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("want ErrUnauthorized, got %v", err)
 	}
 
@@ -102,7 +102,7 @@ func TestAuthRequired(t *testing.T) {
 
 	// Revocation takes effect immediately, also for existing sessions.
 	c := client(t, srv.URL, tok)
-	info, err := c.CreateSession(ctx, "")
+	info, err := c.CreateSession(ctx, query.SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +125,7 @@ func TestBadRequests(t *testing.T) {
 		{"POST", "/v1/sessions", `{"version": 1}`, 400},
 		{"POST", "/v1/sessions", `{"nope": "x"}`, 400},
 		{"POST", "/v1/sessions", `{"version": ">=1"}`, 400},
+		{"POST", "/v1/sessions", `{"app": "mobile"}`, 400},
 		{"GET", "/v1/sessions/ses_x/index", "", 404},
 		{"GET", "/v1/nada", "", 404},
 	}
@@ -142,7 +143,7 @@ func TestBadRequests(t *testing.T) {
 	}
 	// Search parameter validation.
 	c := client(t, srv.URL, tok)
-	info, err := c.CreateSession(context.Background(), "")
+	info, err := c.CreateSession(context.Background(), query.SessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,5 +173,39 @@ func TestClientRefusesPlainHTTPRemote(t *testing.T) {
 		if _, err := NewClient(ok, "bita_x_y"); err != nil {
 			t.Errorf("%s: %v", ok, err)
 		}
+	}
+}
+
+func TestAppsOverAPI(t *testing.T) {
+	p, srv := serve(t)
+	p.WithApps("v1.1.0")
+	ctx := context.Background()
+	c := client(t, srv.URL, token(t, p.Store, "publica"))
+
+	info, err := c.CreateSession(ctx, query.SessionRequest{App: "api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.App != "api" || info.Index.App != "api" {
+		t.Fatalf("session = %+v", info)
+	}
+	sec, err := c.Section(ctx, info.SessionID, "convenciones", query.ReadOptions{})
+	if err != nil || len(sec.Entries) != 2 {
+		t.Fatalf("section = %+v, %v", sec, err)
+	}
+	sec, err = c.Section(ctx, info.SessionID, "convenciones", query.ReadOptions{AllApps: true})
+	if err != nil || len(sec.Entries) != 3 {
+		t.Fatalf("section with all apps = %+v, %v", sec, err)
+	}
+	res, err := c.Search(ctx, info.SessionID, query.SearchRequest{Query: "zod"})
+	if err != nil || len(res.Hits) != 0 {
+		t.Fatalf("search = %+v, %v", res, err)
+	}
+	res, err = c.Search(ctx, info.SessionID, query.SearchRequest{Query: "zod", AllApps: true})
+	if err != nil || len(res.Hits) != 1 {
+		t.Fatalf("search with all apps = %+v, %v", res, err)
+	}
+	if _, err := c.CreateSession(ctx, query.SessionRequest{App: "mobile"}); !errors.Is(err, query.ErrBadRequest) {
+		t.Fatalf("undeclared app: %v", err)
 	}
 }

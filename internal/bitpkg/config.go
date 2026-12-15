@@ -38,6 +38,11 @@ type Config struct {
 	Name     string   `yaml:"name"`
 	Sections []string `yaml:"sections,flow"`
 	Layers   []string `yaml:"layers,flow"`
+	// Apps are the applications of the project (backends, clients, workers...)
+	// that share this package. Optional: entries may declare which of them
+	// they apply to, and a session opened for one app sees only the entries
+	// of that app plus the global ones.
+	Apps []string `yaml:"apps,flow,omitempty"`
 	// Owners maps a section to the emails (git user.email) of the people who
 	// approve proposals that touch it. The key AdminOwners ("*") names package
 	// administrators: they can approve any change, including files outside
@@ -107,7 +112,25 @@ func (c *Config) Validate() error {
 	if err := validateList("capa", c.Layers); err != nil {
 		return err
 	}
+	if len(c.Apps) > 0 {
+		if err := validateList("app", c.Apps); err != nil {
+			return err
+		}
+	}
 	return c.validateOwners()
+}
+
+// ValidateApps checks that every app in apps is declared in config.yml.
+func (c *Config) ValidateApps(apps []string) error {
+	for _, a := range apps {
+		if !contains(c.Apps, a) {
+			if len(c.Apps) == 0 {
+				return fmt.Errorf("app %q: el paquete no declara apps en %s (agrega apps: [...])", a, ConfigFile)
+			}
+			return fmt.Errorf("app %q no declarada en %s (apps: %s)", a, ConfigFile, strings.Join(c.Apps, ", "))
+		}
+	}
+	return nil
 }
 
 func (c *Config) validateOwners() error {

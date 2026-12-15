@@ -233,3 +233,18 @@ func TestFromSettings(t *testing.T) {
 		t.Fatal("model override")
 	}
 }
+
+// Entries of disjoint apps cannot contradict each other, so they are never
+// compared; a global entry is compared with every app.
+func TestRelatedSkipsOtherApps(t *testing.T) {
+	e := entry("conv-api", "convenciones", []string{"errores"}, nil, "Los errores usan RFC 7807", "Formato problem+json.")
+	e.Apps = []string{"api"}
+	web := entry("conv-web", "convenciones", []string{"errores"}, nil, "Los errores se muestran en un toast", "Mensajes al usuario.")
+	web.Apps = []string{"web"}
+	both := entry("conv-both", "convenciones", []string{"errores"}, nil, "Los errores llevan código", "Código estable.")
+	both.Apps = []string{"api", "web"}
+	global := entry("conv-all", "convenciones", []string{"errores"}, nil, "Los errores se registran", "En el log central.")
+	if got := ids(Related(e, []*bitpkg.Entry{e, web, both, global}, 0)); got != "conv-all,conv-both" {
+		t.Fatalf("related = %q", got)
+	}
+}

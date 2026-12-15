@@ -61,10 +61,14 @@ func runSessionList(dir, consumer, since string, limit int) (string, error) {
 	}
 	var b strings.Builder
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tINICIO\tCONSUMIDOR\tVERSIÓN\tCONSULTAS\tLEÍDAS")
+	fmt.Fprintln(tw, "ID\tINICIO\tCONSUMIDOR\tVERSIÓN\tAPP\tCONSULTAS\tLEÍDAS")
 	for _, s := range sessions {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%d\n", s.ID, s.CreatedAt.Local().Format("2006-01-02 15:04:05"),
-			s.Consumer, s.Version, s.Queries, s.FullReads)
+		app := s.App
+		if app == "" {
+			app = "-"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%d\n", s.ID, s.CreatedAt.Local().Format("2006-01-02 15:04:05"),
+			s.Consumer, s.Version, app, s.Queries, s.FullReads)
 	}
 	tw.Flush()
 	return strings.TrimRight(b.String(), "\n"), nil

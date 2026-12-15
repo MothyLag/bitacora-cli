@@ -115,3 +115,32 @@ func (p *Package) Commit(tag string) {
 		}
 	}
 }
+
+// AppEntries are one global entry and one entry per app, for packages that
+// declare apps api and web (see WithApps).
+var AppEntries = []Entry{
+	{ID: "conv-all", Section: "convenciones", Layer: "publica",
+		Body: "# Los commits siguen Conventional Commits\n\nAplica a todo el proyecto."},
+	{ID: "conv-api", Section: "convenciones", Layer: "publica", Extra: "apps: [api]\n",
+		Body: "# Los errores del API usan RFC 7807\n\nFormato problem+json."},
+	{ID: "conv-web", Section: "convenciones", Layer: "publica", Extra: "apps: [web]\n",
+		Body: "# Los formularios del web validan con zod\n\nValidación de formularios."},
+}
+
+// WithApps declares apps api and web in config.yml, writes AppEntries and
+// commits them tagged with tag.
+func (p *Package) WithApps(tag string) {
+	p.T.Helper()
+	cfg, err := bitpkg.LoadConfig(p.Root)
+	if err != nil {
+		p.T.Fatal(err)
+	}
+	cfg.Apps = []string{"api", "web"}
+	if err := bitpkg.SaveConfig(p.Root, cfg); err != nil {
+		p.T.Fatal(err)
+	}
+	for _, e := range AppEntries {
+		p.Write(e)
+	}
+	p.Commit(tag)
+}

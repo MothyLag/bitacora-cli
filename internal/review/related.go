@@ -42,6 +42,9 @@ func Related(e *bitpkg.Entry, pool []*bitpkg.Entry, max int) []*bitpkg.Entry {
 		if o.ID == e.ID || o.Status != bitpkg.StatusActive || slices.Contains(e.Supersedes, o.ID) || slices.Contains(o.Supersedes, e.ID) {
 			continue
 		}
+		if !shareApp(e.Apps, o.Apps) {
+			continue // different apps: they cannot contradict each other
+		}
 		s := weightTag*float64(overlap(tags, folded(o.Tags))) +
 			weightScope*float64(overlap(scope, folded(o.Scope))) +
 			weightTitleText*jaccard(title, words(o.Title)) +
@@ -64,6 +67,20 @@ func Related(e *bitpkg.Entry, pool []*bitpkg.Entry, max int) []*bitpkg.Entry {
 		out = append(out, c.e)
 	}
 	return out
+}
+
+// shareApp reports whether two entries can apply to the same app: a global
+// entry (no apps) applies to all of them.
+func shareApp(a, b []string) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return true
+	}
+	for _, x := range a {
+		if slices.Contains(b, x) {
+			return true
+		}
+	}
+	return false
 }
 
 // words returns the distinct significant folded words of text.

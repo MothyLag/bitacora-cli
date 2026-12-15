@@ -25,7 +25,9 @@ type NewEntryOptions struct {
 	// Title defaults to a placeholder to replace.
 	Title  string
 	Author string
-	Now    time.Time
+	// Apps limits the entry to some of the package's apps (empty = global).
+	Apps []string
+	Now  time.Time
 }
 
 // NewEntryTitle is the placeholder title of an entry created without one.
@@ -41,6 +43,9 @@ func CreateEntry(root string, cfg *Config, s *Settings, o NewEntryOptions) (id, 
 		o.Layer = cfg.Layers[len(cfg.Layers)-1]
 	} else if !contains(cfg.Layers, o.Layer) {
 		return "", "", fmt.Errorf("capa %q no declarada en %s (capas: %s)", o.Layer, ConfigFile, strings.Join(cfg.Layers, ", "))
+	}
+	if err := cfg.ValidateApps(o.Apps); err != nil {
+		return "", "", err
 	}
 	if strings.TrimSpace(o.Author) == "" {
 		return "", "", errors.New("falta el autor de la entrada")
@@ -71,7 +76,7 @@ func CreateEntry(root string, cfg *Config, s *Settings, o NewEntryOptions) (id, 
 		if err != nil {
 			return "", "", err
 		}
-		_, werr := f.Write(entryTemplate(id, o.Section, o.Layer, o.Author, title))
+		_, werr := f.Write(entryTemplate(id, o.Section, o.Layer, o.Author, title, appsLine(cfg, o.Apps)))
 		if cerr := f.Close(); werr == nil {
 			werr = cerr
 		}
@@ -84,7 +89,16 @@ func CreateEntry(root string, cfg *Config, s *Settings, o NewEntryOptions) (id, 
 	return "", "", errors.New("no se pudo generar un id único para la entrada")
 }
 
-func entryTemplate(id, section, layer, author, title string) []byte {
+// appsLine is the template's apps field: only in packages that declare apps,
+// so single-app packages keep their entries as they were.
+func appsLine(cfg *Config, apps []string) string {
+	if len(cfg.Apps) == 0 {
+		return ""
+	}
+	return "apps: [" + strings.Join(apps, ", ") + "]\n"
+}
+
+func entryTemplate(id, section, layer, author, title, apps string) []byte {
 	front, _ := yaml.Marshal(map[string]string{"author": author}) // quotes it if needed
 	return []byte(fmt.Sprintf(`---
 id: %s
@@ -93,7 +107,7 @@ status: %s
 layer: %s
 supersedes: []
 scope: []
-tags: []
+%stags: []
 %s---
 # %s
 
@@ -104,7 +118,7 @@ tags: []
 **Consecuencias.** Qué implica para quien escribe código (qué hacer y qué no).
 
 **Referencias.** Archivos, funciones o enlaces que la respaldan.
-`, id, section, StatusActive, layer, front, title))
+`, id, section, StatusActive, layer, apps, front, title))
 }
 
 // --- frontmatter edits ------------------------------------------------------

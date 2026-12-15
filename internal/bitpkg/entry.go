@@ -51,8 +51,11 @@ type Entry struct {
 	Layer      string     `yaml:"layer" json:"layer"`
 	Supersedes StringList `yaml:"supersedes,omitempty" json:"supersedes,omitempty"`
 	Scope      StringList `yaml:"scope,omitempty" json:"scope,omitempty"`
-	Tags       StringList `yaml:"tags,omitempty" json:"tags,omitempty"`
-	Author     string     `yaml:"author" json:"author"`
+	// Apps limits the entry to some of the package's apps; empty means it
+	// applies to the whole project.
+	Apps   StringList `yaml:"apps,omitempty" json:"apps,omitempty"`
+	Tags   StringList `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Author string     `yaml:"author" json:"author"`
 	// Critical marks a rule that always applies: it is listed in the session
 	// index so agents see it without asking.
 	Critical bool `yaml:"critical,omitempty" json:"critical,omitempty"`
@@ -127,10 +130,19 @@ func (e *Entry) Validate(cfg *Config, dirSection, file string) error {
 	if !contains(cfg.Layers, e.Layer) {
 		return fmt.Errorf("capa %q no declarada en %s", e.Layer, ConfigFile)
 	}
+	if err := cfg.ValidateApps(e.Apps); err != nil {
+		return err
+	}
 	if e.Author == "" {
 		return errors.New("falta author")
 	}
 	return nil
+}
+
+// AppliesTo reports whether the entry applies to app: entries without apps
+// apply to every app, and an empty app means "any".
+func (e *Entry) AppliesTo(app string) bool {
+	return app == "" || len(e.Apps) == 0 || contains(e.Apps, app)
 }
 
 func contains(list []string, s string) bool {

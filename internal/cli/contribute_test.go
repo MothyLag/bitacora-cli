@@ -47,14 +47,14 @@ func TestNewCommand(t *testing.T) {
 		t.Fatalf("output %q", out)
 	}
 
-	if _, err := runNew(p.Root, "nope", "", ""); !errors.Is(err, bitpkg.ErrUnknownSection) {
+	if _, err := runNew(p.Root, "nope", "", "", nil); !errors.Is(err, bitpkg.ErrUnknownSection) {
 		t.Fatalf("unknown section: %v", err)
 	}
 }
 
 func TestCheckNewEntry(t *testing.T) {
 	p := testpkg.New(t)
-	res, err := runNew(p.Root, "arquitectura", "", "Título real")
+	res, err := runNew(p.Root, "arquitectura", "", "Título real", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

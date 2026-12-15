@@ -29,6 +29,9 @@ func RenderIndex(idx *query.Index) string {
 	if idx.Version == query.UnpublishedVersion {
 		b.WriteString("Aviso: el paquete no tiene versiones publicadas; este es el último commit de main.\n")
 	}
+	if idx.App != "" {
+		fmt.Fprintf(&b, "App: %s. Solo se listan las entradas de esta app y las de todo el proyecto; las de otras apps están ocultas (pasa all_apps a %s o a %s(section) para verlas).\n", idx.App, ToolSearch, ToolRead)
+	}
 	if len(idx.Critical) > 0 {
 		b.WriteString("\n## Siempre aplica\n\n")
 		for _, e := range idx.Critical {
@@ -58,6 +61,9 @@ func RenderIndex(idx *query.Index) string {
 
 func writeEntry(b *strings.Builder, e *bitpkg.Entry) {
 	meta := []string{"id: " + e.ID, "sección: " + e.Section, "estado: " + e.Status}
+	if len(e.Apps) > 0 {
+		meta = append(meta, "apps: "+strings.Join(e.Apps, ", "))
+	}
 	if len(e.Scope) > 0 {
 		meta = append(meta, "scope: "+strings.Join(e.Scope, ", "))
 	}
@@ -95,10 +101,15 @@ func RenderSection(s *query.SectionContent) string {
 	return b.String()
 }
 
-// RenderSearch renders search hits.
-func RenderSearch(r *query.SearchResults) string {
+// RenderSearch renders search hits. appFiltered says the session hid other
+// apps' entries, so the agent learns it can lift the filter.
+func RenderSearch(r *query.SearchResults, appFiltered bool) string {
+	hint := ""
+	if appFiltered {
+		hint = " Las entradas de otras apps están ocultas; repite con all_apps para buscarlas también."
+	}
 	if len(r.Hits) == 0 {
-		return fmt.Sprintf("Sin resultados para %q. Revisa %s para ver qué existe.", r.Query, ToolIndex)
+		return fmt.Sprintf("Sin resultados para %q. Revisa %s para ver qué existe.%s", r.Query, ToolIndex, hint)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d resultado(s) para %q:\n", len(r.Hits), r.Query)
@@ -107,11 +118,14 @@ func RenderSearch(r *query.SearchResults) string {
 		if h.Status != bitpkg.StatusActive {
 			fmt.Fprintf(&b, ", %s", h.Status)
 		}
+		if len(h.Apps) > 0 {
+			fmt.Fprintf(&b, ", apps: %s", strings.Join(h.Apps, ", "))
+		}
 		fmt.Fprintf(&b, ") %s\n", h.Title)
 		if h.Snippet != "" {
 			fmt.Fprintf(&b, "  > %s\n", h.Snippet)
 		}
 	}
-	fmt.Fprintf(&b, "\nLee el detalle con %s(id).\n", ToolRead)
+	fmt.Fprintf(&b, "\nLee el detalle con %s(id).%s\n", ToolRead, hint)
 	return b.String()
 }

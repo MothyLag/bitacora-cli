@@ -18,7 +18,7 @@ type SessionSummary struct {
 // shortcut: counts the audit of each session with its own query (N+1); fine for
 // a local database and a small limit, join in SQL if listings grow large.
 func (s *Store) ListSessions(consumer string, since time.Time, limit int) ([]SessionSummary, error) {
-	q := `SELECT id, consumer, package, range, version, commit_sha, layers, created_at FROM sessions WHERE 1=1`
+	q := `SELECT id, consumer, package, range, version, commit_sha, layers, created_at, app FROM sessions WHERE 1=1`
 	var args []any
 	if consumer != "" {
 		q += ` AND consumer = ?`
@@ -42,7 +42,7 @@ func (s *Store) ListSessions(consumer string, since time.Time, limit int) ([]Ses
 			layers  string
 			created int64
 		)
-		if err := rows.Scan(&sum.ID, &sum.Consumer, &sum.Package, &sum.Range, &sum.Version, &sum.Commit, &layers, &created); err != nil {
+		if err := rows.Scan(&sum.ID, &sum.Consumer, &sum.Package, &sum.Range, &sum.Version, &sum.Commit, &layers, &created, &sum.App); err != nil {
 			rows.Close()
 			return nil, err
 		}

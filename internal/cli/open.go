@@ -28,18 +28,28 @@ func (e listedEntry) label() string {
 	if e.Critical {
 		crit = " ★"
 	}
-	return fmt.Sprintf("[%s] %s%s  (%s)", e.Section, e.Title, crit, e.ID)
+	apps := ""
+	if len(e.Apps) > 0 {
+		apps = " · apps: " + strings.Join(e.Apps, ", ")
+	}
+	return fmt.Sprintf("[%s] %s%s  (%s%s)", e.Section, e.Title, crit, e.ID, apps)
 }
 
 // loadListed returns the package's entries ordered by section and title: only
-// the active ones unless all.
-func loadListed(dir string, all bool) ([]listedEntry, error) {
+// the active ones unless all, and only those that apply to app when it is not
+// empty.
+func loadListed(dir string, all bool, app string) ([]listedEntry, error) {
 	cfg, err := bitpkg.LoadConfig(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("no hay un paquete de Bitácora en %s; ejecuta bita init", dir)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if app != "" {
+		if err := cfg.ValidateApps([]string{app}); err != nil {
+			return nil, err
+		}
 	}
 	settings, err := bitpkg.LoadSettings(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -54,7 +64,7 @@ func loadListed(dir string, all bool) ([]listedEntry, error) {
 	}
 	var out []listedEntry
 	for id, e := range set.ByID {
-		if all || e.Status == bitpkg.StatusActive {
+		if (all || e.Status == bitpkg.StatusActive) && e.AppliesTo(app) {
 			out = append(out, listedEntry{e, bitpkg.PackagePath(dir) + "/" + set.Paths[id]})
 		}
 	}
@@ -136,19 +146,22 @@ func openEntry(cmd *cobra.Command, e listedEntry) error {
 
 func newListCmd() *cobra.Command {
 	var all bool
+	var app string
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "Lista las entradas de la carpeta activa y abre la que elijas",
 		Long: `Lista las entradas vigentes del paquete, con paginado. En una terminal puedes
 moverte con las flechas y abrir la elegida con Enter en tu editor (ver bita
-editor). Si la salida no es una terminal, imprime la lista sin interacción.`,
+editor). Si la salida no es una terminal, imprime la lista sin interacción.
+
+Con --app solo lista las entradas de esa app y las de todo el proyecto.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := cwd()
 			if err != nil {
 				return err
 			}
-			list, err := loadListed(dir, all)
+			list, err := loadListed(dir, all, app)
 			if err != nil {
 				return err
 			}
@@ -156,6 +169,7 @@ editor). Si la salida no es una terminal, imprime la lista sin interacción.`,
 		},
 	}
 	cmd.Flags().BoolVar(&all, "all", false, "incluye también las entradas sustituidas")
+	cmd.Flags().StringVar(&app, "app", "", "solo las entradas de esta app y las de todo el proyecto")
 	return cmd
 }
 
@@ -194,7 +208,7 @@ func newOpenCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			list, err := loadListed(dir, true)
+			list, err := loadListed(dir, true, "")
 			if err != nil {
 				return err
 			}

@@ -8,11 +8,11 @@
 //
 // Routes (v1):
 //
-//	POST /v1/sessions                          {"version": "^1.2"} → SessionInfo
+//	POST /v1/sessions                          {"version": "^1.2", "app": "api"} → SessionInfo
 //	GET  /v1/sessions/{sid}/index              → Index
-//	GET  /v1/sessions/{sid}/sections/{section} → SectionContent
+//	GET  /v1/sessions/{sid}/sections/{section}?all_apps=true → SectionContent
 //	GET  /v1/sessions/{sid}/entries/{id}       → EntryContent
-//	GET  /v1/sessions/{sid}/search?q=…&section=…&include_inactive=true&limit=N → SearchResults
+//	GET  /v1/sessions/{sid}/search?q=…&section=…&include_inactive=true&all_apps=true&limit=N → SearchResults
 //	GET  /healthz
 package api
 
@@ -50,6 +50,8 @@ type ErrorBody struct {
 type CreateSessionRequest struct {
 	// Version is a version range (latest, 1.2.3, ^1.2, ~1.2, 1.x) or "main".
 	Version string `json:"version"`
+	// App narrows the session to one of the package's apps (optional).
+	App string `json:"app,omitempty"`
 }
 
 const maxBody = 64 << 10
@@ -134,7 +136,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request, b query.B
 			return badRequest("cuerpo JSON inválido: " + err.Error())
 		}
 	}
-	info, err := b.CreateSession(r.Context(), req.Version)
+	info, err := b.CreateSession(r.Context(), query.SessionRequest{Version: req.Version, App: req.App})
 	if err != nil {
 		return err
 	}
@@ -152,7 +154,11 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request, b query.Backend) 
 }
 
 func (s *Server) section(w http.ResponseWriter, r *http.Request, b query.Backend) error {
-	sec, err := b.Section(r.Context(), r.PathValue("sid"), r.PathValue("section"))
+	allApps, err := boolParam(r, "all_apps")
+	if err != nil {
+		return err
+	}
+	sec, err := b.Section(r.Context(), r.PathValue("sid"), r.PathValue("section"), query.ReadOptions{AllApps: allApps})
 	if err != nil {
 		return err
 	}
@@ -172,12 +178,12 @@ func (s *Server) entry(w http.ResponseWriter, r *http.Request, b query.Backend) 
 func (s *Server) search(w http.ResponseWriter, r *http.Request, b query.Backend) error {
 	q := r.URL.Query()
 	req := query.SearchRequest{Query: q.Get("q"), Section: q.Get("section")}
-	if v := q.Get("include_inactive"); v != "" {
-		inc, err := strconv.ParseBool(v)
-		if err != nil {
-			return badRequest("include_inactive debe ser true o false")
-		}
-		req.IncludeInactive = inc
+	var err error
+	if req.IncludeInactive, err = boolParam(r, "include_inactive"); err != nil {
+		return err
+	}
+	if req.AllApps, err = boolParam(r, "all_apps"); err != nil {
+		return err
 	}
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -192,6 +198,19 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, b query.Backend)
 	}
 	writeJSON(w, http.StatusOK, res)
 	return nil
+}
+
+// boolParam reads an optional true/false query parameter.
+func boolParam(r *http.Request, name string) (bool, error) {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return false, nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, badRequest(name + " debe ser true o false")
+	}
+	return b, nil
 }
 
 func badRequest(msg string) error { return &apiError{err: query.ErrBadRequest, msg: msg} }

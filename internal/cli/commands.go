@@ -319,6 +319,7 @@ func runSync(dir string) (string, error) {
 
 func newNewCmd() *cobra.Command {
 	var layer, title string
+	var apps []string
 	var noEdit bool
 	cmd := &cobra.Command{
 		Use:   "new <sección>",
@@ -328,21 +329,23 @@ generado automáticamente (prefijo de la sección + ULID), y abre el editor
 ($VISUAL o $EDITOR) para completarla. Al cerrar el editor valida la entrada.
 
 La entrada es un archivo Markdown con frontmatter (id, section, status, layer,
-supersedes, scope, tags, author). El autor es tu user.email de git; la capa,
-si no indicas --layer, es la más restrictiva del paquete.
+supersedes, scope, apps, tags, author). El autor es tu user.email de git; la
+capa, si no indicas --layer, es la más restrictiva del paquete. Con --app la
+entrada aplica solo a esas apps del proyecto; sin él, a todo el proyecto.
 
 La entrada queda como cambio local: revísala con bita status y envíala con
 bita propose.`,
 		Example: "  bita new arquitectura\n" +
 			"  bita new decisiones-tecnicas --title \"Los servicios internos usan gRPC\"\n" +
-			"  bita new convenciones --layer publica --no-edit",
+			"  bita new convenciones --layer publica --no-edit\n" +
+			"  bita new convenciones --app api,web",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := cwd()
 			if err != nil {
 				return err
 			}
-			res, err := runNew(dir, args[0], layer, title)
+			res, err := runNew(dir, args[0], layer, title, apps)
 			if err != nil {
 				return err
 			}
@@ -362,6 +365,7 @@ bita propose.`,
 	}
 	cmd.Flags().StringVar(&layer, "layer", "", "capa de visibilidad (por defecto la más restrictiva)")
 	cmd.Flags().StringVar(&title, "title", "", "título de la entrada (una línea, afirmativo)")
+	cmd.Flags().StringSliceVar(&apps, "app", nil, "apps a las que aplica, separadas por coma (por defecto todo el proyecto)")
 	cmd.Flags().BoolVar(&noEdit, "no-edit", false, "no abrir el editor")
 	return cmd
 }
@@ -369,15 +373,20 @@ bita propose.`,
 // newResult is an entry created by runNew.
 type newResult struct {
 	ID, Section, Layer string
+	Apps               []string
 	// Path is absolute; Rel is relative to the project directory.
 	Path, Rel string
 }
 
 func (r *newResult) summary() string {
-	return fmt.Sprintf("✔ Entrada %s creada en %s (capa %s)", r.ID, r.Rel, r.Layer)
+	s := fmt.Sprintf("✔ Entrada %s creada en %s (capa %s", r.ID, r.Rel, r.Layer)
+	if len(r.Apps) > 0 {
+		s += ", apps " + strings.Join(r.Apps, ", ")
+	}
+	return s + ")"
 }
 
-func runNew(dir, section, layer, title string) (*newResult, error) {
+func runNew(dir, section, layer, title string, apps []string) (*newResult, error) {
 	w, st, err := openWorkspace(dir)
 	if err != nil {
 		return nil, err
@@ -391,7 +400,7 @@ func runNew(dir, section, layer, title string) (*newResult, error) {
 		layer = w.Config.Layers[len(w.Config.Layers)-1]
 	}
 	id, path, err := bitpkg.CreateEntry(dir, w.Config, w.Settings, bitpkg.NewEntryOptions{
-		Section: section, Layer: layer, Title: title, Author: author,
+		Section: section, Layer: layer, Title: title, Author: author, Apps: apps,
 	})
 	if err != nil {
 		return nil, err
@@ -400,7 +409,7 @@ func runNew(dir, section, layer, title string) (*newResult, error) {
 	if err != nil {
 		rel = path
 	}
-	return &newResult{ID: id, Section: section, Layer: layer, Path: path, Rel: filepath.ToSlash(rel)}, nil
+	return &newResult{ID: id, Section: section, Layer: layer, Apps: apps, Path: path, Rel: filepath.ToSlash(rel)}, nil
 }
 
 // checkNewEntry validates the entry after editing and describes the result.
@@ -1340,7 +1349,7 @@ func runServe(ctx context.Context, dir, addr string, logOut io.Writer) error {
 // --- mcp --------------------------------------------------------------------
 
 func newMCPCmd() *cobra.Command {
-	var versionRange, apiURL string
+	var versionRange, app, apiURL string
 	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Servidor MCP (stdio) para que tu agente consulte el contexto",
@@ -1359,9 +1368,13 @@ Modos:
 Versión: latest (por defecto), 1.2.3, ^1.2, ~1.2, 1.x, o main para el último
 commit sin publicar. Sin versiones publicadas, latest usa el último commit.
 
-Ejemplo de configuración para un cliente MCP:
-  {"mcpServers": {"bitacora": {"command": "bita", "args": ["mcp"]}}}`,
-		Example: "  bita mcp\n  bita mcp --version ^1.2\n  BITA_TOKEN=bita_... bita mcp --api https://bitacora.empresa.com",
+App: si el paquete declara apps (apps: [...] en config.yml), --app abre la
+sesión para una de ellas: el agente ve las entradas de esa app y las de todo
+el proyecto. Las de otras apps quedan ocultas salvo que pida all_apps.
+
+Ejemplo de configuración para un cliente MCP (en el repo de la app api):
+  {"mcpServers": {"bitacora": {"command": "bita", "args": ["mcp", "--app", "api"]}}}`,
+		Example: "  bita mcp\n  bita mcp --version ^1.2\n  bita mcp --app api\n  BITA_TOKEN=bita_... bita mcp --api https://bitacora.empresa.com",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := cwd()
@@ -1370,19 +1383,25 @@ Ejemplo de configuración para un cliente MCP:
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return runMCP(ctx, dir, versionRange, apiURL, os.Getenv(tokenEnv), &mcp.StdioTransport{})
+			return runMCP(ctx, dir, versionRange, app, apiURL, os.Getenv(tokenEnv), &mcp.StdioTransport{})
 		},
 	}
 	cmd.Flags().StringVar(&versionRange, "version", "", "rango de versión a fijar (por defecto latest)")
+	cmd.Flags().StringVar(&app, "app", "", "app del proyecto para la que se abre la sesión (ver apps en config.yml)")
 	cmd.Flags().StringVar(&apiURL, "api", "", "URL de una API de Bitácora remota (usa BITA_TOKEN)")
 	return cmd
 }
 
 // runMCP serves MCP over transport until the client disconnects or ctx ends.
 // stdout belongs to the protocol: nothing else may be printed there.
-func runMCP(ctx context.Context, dir, versionRange, apiURL, token string, transport mcp.Transport) error {
+func runMCP(ctx context.Context, dir, versionRange, app, apiURL, token string, transport mcp.Transport) error {
 	if _, err := version.ParseRange(versionRange); err != nil && versionRange != query.MainBranch {
 		return err
+	}
+	if app != "" {
+		if err := bitpkg.ValidateSlug("app", app); err != nil {
+			return err
+		}
 	}
 	var backend query.Backend
 	if apiURL != "" {
@@ -1392,11 +1411,17 @@ func runMCP(ctx context.Context, dir, versionRange, apiURL, token string, transp
 		}
 		backend = c
 	} else {
-		_, st, err := openPackage(dir)
+		cfg, st, err := openPackage(dir)
 		if err != nil {
 			return err
 		}
 		defer st.Close()
+		// Fail at startup rather than on the agent's first call.
+		if app != "" {
+			if err := cfg.ValidateApps([]string{app}); err != nil {
+				return err
+			}
+		}
 		svc, err := query.NewService(dir, st)
 		if err != nil {
 			return err
@@ -1411,7 +1436,7 @@ func runMCP(ctx context.Context, dir, versionRange, apiURL, token string, transp
 		}
 		backend = svc.For(p)
 	}
-	srv := mcpserver.New(backend, mcpserver.Options{VersionRange: versionRange, Version: Version})
+	srv := mcpserver.New(backend, mcpserver.Options{VersionRange: versionRange, App: app, Version: Version})
 	return srv.Run(ctx, transport)
 }
 
@@ -1711,6 +1736,9 @@ func runSessionShow(dir, id string) (string, error) {
 	fmt.Fprintf(&b, "  commit:     %s\n", sess.Commit)
 	fmt.Fprintf(&b, "  consumidor: %s\n", sess.Consumer)
 	fmt.Fprintf(&b, "  capas:      %s\n", strings.Join(sess.Layers, ", "))
+	if sess.App != "" {
+		fmt.Fprintf(&b, "  app:        %s\n", sess.App)
+	}
 	fmt.Fprintf(&b, "  inicio:     %s\n", sess.CreatedAt.Local().Format("2006-01-02 15:04:05"))
 
 	consulted := map[string]bool{}

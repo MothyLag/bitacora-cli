@@ -34,11 +34,28 @@ const UnpublishedVersion = "sin publicar"
 type Backend interface {
 	// CreateSession resolves the version range, pins the version and returns
 	// the session with its index. An empty range means "latest".
-	CreateSession(ctx context.Context, versionRange string) (*SessionInfo, error)
+	CreateSession(ctx context.Context, req SessionRequest) (*SessionInfo, error)
 	Index(ctx context.Context, sessionID string) (*Index, error)
-	Section(ctx context.Context, sessionID, section string) (*SectionContent, error)
+	Section(ctx context.Context, sessionID, section string, opts ReadOptions) (*SectionContent, error)
 	Entry(ctx context.Context, sessionID, id string) (*EntryContent, error)
 	Search(ctx context.Context, sessionID string, req SearchRequest) (*SearchResults, error)
+}
+
+// SessionRequest opens a session.
+type SessionRequest struct {
+	// Version is a version range (latest, 1.2.3, ^1.2, ~1.2, 1.x) or "main";
+	// empty means latest.
+	Version string `json:"version"`
+	// App narrows the session to one of the package's apps: index, sections
+	// and search show only its entries and the global ones. Empty means every
+	// app.
+	App string `json:"app,omitempty"`
+}
+
+// ReadOptions modify a section read.
+type ReadOptions struct {
+	// AllApps also returns entries of apps other than the session's.
+	AllApps bool `json:"all_apps,omitempty"`
 }
 
 // SessionInfo is returned when a session is created.
@@ -47,18 +64,21 @@ type SessionInfo struct {
 	Package   string `json:"package"`
 	Version   string `json:"version"`
 	Commit    string `json:"commit"`
+	App       string `json:"app,omitempty"`
 	Index     *Index `json:"index"`
 }
 
 // Index is the small summary an agent gets at the start of a session:
 // pinned version, rules that always apply and what exists to ask for.
 type Index struct {
-	SessionID string         `json:"session_id"`
-	Package   string         `json:"package"`
-	Version   string         `json:"version"`
-	Commit    string         `json:"commit"`
-	Critical  []IndexEntry   `json:"critical"`
-	Sections  []IndexSection `json:"sections"`
+	SessionID string `json:"session_id"`
+	Package   string `json:"package"`
+	Version   string `json:"version"`
+	Commit    string `json:"commit"`
+	// App is the session's app: entries of other apps are not listed.
+	App      string         `json:"app,omitempty"`
+	Critical []IndexEntry   `json:"critical"`
+	Sections []IndexSection `json:"sections"`
 }
 
 // IndexSection lists the active entries of a section.
@@ -101,6 +121,8 @@ type SearchRequest struct {
 	Section string `json:"section,omitempty"`
 	// IncludeInactive also searches superseded and obsolete entries.
 	IncludeInactive bool `json:"include_inactive,omitempty"`
+	// AllApps also searches entries of apps other than the session's.
+	AllApps bool `json:"all_apps,omitempty"`
 	// Limit caps the number of hits (default DefaultSearchLimit).
 	Limit int `json:"limit,omitempty"`
 }
@@ -121,10 +143,11 @@ type SearchResults struct {
 
 // SearchHit is a matching entry with a relevant fragment.
 type SearchHit struct {
-	ID      string  `json:"id"`
-	Section string  `json:"section"`
-	Status  string  `json:"status"`
-	Title   string  `json:"title"`
-	Snippet string  `json:"snippet"`
-	Score   float64 `json:"score"`
+	ID      string   `json:"id"`
+	Section string   `json:"section"`
+	Status  string   `json:"status"`
+	Apps    []string `json:"apps,omitempty"`
+	Title   string   `json:"title"`
+	Snippet string   `json:"snippet"`
+	Score   float64  `json:"score"`
 }

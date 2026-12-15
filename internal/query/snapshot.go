@@ -105,10 +105,13 @@ func short(sha string) string {
 	return sha
 }
 
-// view is a snapshot as seen by one consumer: only the layers it may read.
+// view is a snapshot as seen by one consumer: only the layers it may read,
+// and, for listings, only the entries of the session's app.
 type view struct {
 	snap   *Snapshot
 	layers map[string]bool
+	// app is the session's app ("" = every app).
+	app string
 }
 
 func (v view) visible(e *bitpkg.Entry) bool { return v.layers[e.Layer] }
@@ -117,6 +120,18 @@ func (v view) entries() []*bitpkg.Entry {
 	var out []*bitpkg.Entry
 	for _, e := range v.snap.Entries {
 		if v.visible(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// appEntries are the visible entries that apply to the session's app (global
+// ones included); allApps lifts the app filter.
+func (v view) appEntries(allApps bool) []*bitpkg.Entry {
+	var out []*bitpkg.Entry
+	for _, e := range v.entries() {
+		if allApps || e.AppliesTo(v.app) {
 			out = append(out, e)
 		}
 	}

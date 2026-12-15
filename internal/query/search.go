@@ -101,7 +101,7 @@ func search(entries []*bitpkg.Entry, req SearchRequest) []SearchHit {
 		}
 		res = append(res, scored{
 			hit: SearchHit{
-				ID: e.ID, Section: e.Section, Status: e.Status, Title: e.Title,
+				ID: e.ID, Section: e.Section, Status: e.Status, Apps: e.Apps, Title: e.Title,
 				Snippet: snippet(e.Body, ts), Score: score,
 			},
 			matched: matched,

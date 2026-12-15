@@ -14,6 +14,7 @@ import (
 
 	"github.com/mothylag/bitacora-cli/internal/api"
 	"github.com/mothylag/bitacora-cli/internal/mcpserver"
+	"github.com/mothylag/bitacora-cli/internal/query"
 	"github.com/mothylag/bitacora-cli/internal/testpkg"
 )
 
@@ -73,7 +74,7 @@ func TestMCPAndSessionShow(t *testing.T) {
 	defer cancel()
 	st, ct := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)
-	go func() { done <- runMCP(ctx, p.Root, "", "", secret, st) }()
+	go func() { done <- runMCP(ctx, p.Root, "", "", "", secret, st) }()
 
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, ct, nil)
 	if err != nil {
@@ -112,16 +113,16 @@ func TestMCPAndSessionShow(t *testing.T) {
 func TestMCPRejectsBadConfig(t *testing.T) {
 	p := testpkg.New(t)
 	ctx := context.Background()
-	if err := runMCP(ctx, p.Root, ">=1", "", "", nil); err == nil {
+	if err := runMCP(ctx, p.Root, ">=1", "", "", "", nil); err == nil {
 		t.Fatal("bad range accepted")
 	}
-	if err := runMCP(ctx, p.Root, "", "", "bita_bad_token", nil); err == nil {
+	if err := runMCP(ctx, p.Root, "", "", "", "bita_bad_token", nil); err == nil {
 		t.Fatal("bad local token accepted")
 	}
-	if err := runMCP(ctx, p.Root, "", "http://remote.example.com", "bita_x_y", nil); err == nil {
+	if err := runMCP(ctx, p.Root, "", "", "http://remote.example.com", "bita_x_y", nil); err == nil {
 		t.Fatal("plain http remote accepted")
 	}
-	if err := runMCP(ctx, t.TempDir(), "", "", "", nil); err == nil || !strings.Contains(err.Error(), "bita init") {
+	if err := runMCP(ctx, t.TempDir(), "", "", "", "", nil); err == nil || !strings.Contains(err.Error(), "bita init") {
 		t.Fatalf("no package: %v", err)
 	}
 }
@@ -160,7 +161,7 @@ func TestServe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := c.CreateSession(ctx, "")
+	info, err := c.CreateSession(ctx, query.SessionRequest{})
 	if err != nil || info.Version != "1.0.0" {
 		t.Fatalf("session = %+v, %v", info, err)
 	}

@@ -409,3 +409,22 @@ func TestRenderGuideCustomSections(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderGuideApps(t *testing.T) {
+	cfg := NewConfig("pagos")
+	out, err := RenderGuide(cfg, DefaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "`apps` (opcional)") || strings.Contains(string(out), "(aquí:") {
+		t.Fatalf("guide without apps:\n%s", out)
+	}
+	cfg.Apps = []string{"api", "web"}
+	out, err = RenderGuide(cfg, DefaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "(aquí: `api`, `web`)") {
+		t.Fatalf("guide should list the declared apps:\n%s", out)
+	}
+}

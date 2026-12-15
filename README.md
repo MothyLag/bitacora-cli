@@ -58,6 +58,44 @@ bita mcp                     # servidor MCP para tu agente
 Para ver qué contexto recibió un agente: `bita session list` muestra las
 sesiones (más recientes primero, con consultas y entradas leídas) y
 `bita session show [id]` el detalle de una; sin id, la última.
+## Varias apps en un proyecto
+
+Un proyecto organizacional suele tener varias apps (backends, clientes web y
+móviles, workers…) que comparten el mismo contexto. Lo recomendado es un solo
+paquete en su propio repo, clonado en cada repo de código con `bita clone`
+(ignora `.bitacora/` en el `.gitignore` de cada uno).
+
+Declara las apps en `.bitacora/config.yml`:
+
+```yaml
+apps: [api, web, mobile, worker]
+```
+
+Cada entrada puede indicar a qué apps aplica; sin `apps`, aplica a todo el
+proyecto:
+
+```sh
+bita new convenciones --app web          # apps: [web]
+bita new logica-negocio                  # global
+bita list --app web                      # entradas de web y las globales
+```
+
+En cada repo de código, abre el servidor MCP para su app:
+
+```json
+{"mcpServers": {"bitacora": {"command": "bita", "args": ["mcp", "--app", "web"]}}}
+```
+
+El agente de esa app ve en el índice, las secciones y la búsqueda solo las
+entradas de su app y las globales. Las de otras apps quedan ocultas hasta que
+pida `all_apps` en `bitacora_search` o en `bitacora_read` por sección (por
+ejemplo, el cliente web consultando el contrato del API); leer una entrada por
+id siempre funciona. Sin `--app` la sesión ve todas las apps. La revisión
+semántica de `bita check` no compara entradas de apps distintas.
+
+Por la API: `POST /v1/sessions` con `{"version": "^1", "app": "web"}` y
+`all_apps=true` en `sections` y `search`.
+
 ## Palabras clave (tags)
 
 Los tags son el índice por el que un agente decide qué entradas leer.

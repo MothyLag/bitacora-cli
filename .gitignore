@@ -4,3 +4,5 @@ docs/*
 /bruno
 /dist/
 .claude/
+install.sh
+scripts/build-release.sh

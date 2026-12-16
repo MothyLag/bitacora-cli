@@ -1,0 +1,92 @@
+# Publishes the bita binaries to Azure Blob Storage on every push to main:
+#
+#   https://stgbitawus2.blob.core.windows.net/builds/
+#     latest.txt                 version of the newest build (e.g. v0.1.0-main.42.51497cc)
+#     download/<version>/        one archive per platform + checksums.txt
+#
+# latest.txt is written last, so it never points to an incomplete upload.
+#
+# Requires an Azure Resource Manager service connection named as in
+# `serviceConnection`, whose identity has the "Storage Blob Data Contributor"
+# role on the container. See "Publicar una versión" in README.md.
+
+trigger:
+  # One CI run at a time: an older build cannot overwrite a newer latest.txt.
+  batch: true
+  branches:
+    include: [main]
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  serviceConnection: Bita-Cli
+  storageAccount: stgbitawus2
+  container: builds
+
+steps:
+  - checkout: self
+    fetchDepth: 0 # git describe needs the history and the tags
+    fetchTags: true
+
+  - bash: |
+      set -euo pipefail
+      go_version="$(awk '$1 == "go" { print $2; exit }' go.mod)"
+      base="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo v0.0.0)"
+      version="$base-main.$BUILD_BUILDID.$(git rev-parse --short=7 HEAD)"
+      echo "Go $go_version, bita $version"
+      echo "##vso[task.setvariable variable=goVersion]$go_version"
+      echo "##vso[task.setvariable variable=bitaVersion]$version"
+    displayName: Resolve versions
+
+  - task: GoTool@0
+    displayName: Install Go
+    inputs:
+      version: $(goVersion)
+
+  - bash: |
+      set -euo pipefail
+      go vet ./...
+      go test ./...
+    displayName: Test
+
+  - bash: |
+      set -euo pipefail
+      sh scripts/build-release.sh "$BITAVERSION" dist
+      (cd dist && sha256sum -c checksums.txt)
+      tar -xzf "dist/bita_${BITAVERSION#v}_linux_amd64.tar.gz" -C "$AGENT_TEMPDIRECTORY" bita
+      "$AGENT_TEMPDIRECTORY/bita" --version | grep -F "$BITAVERSION"
+    displayName: Build
+
+  - task: AzureCLI@2
+    displayName: Publish to Blob Storage
+    # A manual run on another branch builds and tests, but never publishes.
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    inputs:
+      azureSubscription: ${{ variables.serviceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        az storage blob upload-batch \
+          --auth-mode login \
+          --account-name "$STORAGEACCOUNT" \
+          --destination "$CONTAINER" \
+          --destination-path "download/$BITAVERSION" \
+          --source dist \
+          --overwrite true \
+          --output none
+        printf '%s\n' "$BITAVERSION" >"$AGENT_TEMPDIRECTORY/latest.txt"
+        az storage blob upload \
+          --auth-mode login \
+          --account-name "$STORAGEACCOUNT" \
+          --container-name "$CONTAINER" \
+          --name latest.txt \
+          --file "$AGENT_TEMPDIRECTORY/latest.txt" \
+          --content-type text/plain \
+          --content-cache-control no-cache \
+          --overwrite true \
+          --output none
+        echo "Published $BITAVERSION"

@@ -137,16 +137,37 @@ vault registrado y ignora las carpetas que empiezan por punto, como `.bitacora`.
 
 ## Publicar una versión
 
-Las releases las genera GitHub Actions al subir un tag `vX.Y.Z`:
+Cada push a `main` en Azure DevOps ejecuta `azure-pipelines.yml`: corre las
+pruebas, compila los binarios con `scripts/build-release.sh` y los sube al
+contenedor `builds` de la cuenta `stgbitawus2`:
 
-```sh
-git tag v0.1.0
-git push origin v0.1.0
+```
+https://stgbitawus2.blob.core.windows.net/builds/
+  latest.txt              # versión más reciente, p. ej. v0.1.0-main.42.51497cc
+  download/<versión>/     # un archivo por plataforma y checksums.txt
 ```
 
-El workflow (`.github/workflows/release.yml`) corre las pruebas, compila los
-binarios con `scripts/build-release.sh` y publica la release con
-`checksums.txt`, que es lo que descarga `install.sh`.
+La versión parte del último tag `vX.Y.Z` (o `v0.0.0` si no hay ninguno). Las
+versiones anteriores se conservan.
+
+Para descargar la última (Linux amd64), con una identidad que pueda leer el
+contenedor (rol *Storage Blob Data Reader*):
+
+```sh
+get() { az storage blob download --auth-mode login --account-name stgbitawus2 -c builds -n "$1" -f "$2" -o none; }
+get latest.txt latest.txt
+version="$(cat latest.txt)"
+asset="bita_${version#v}_linux_amd64.tar.gz"
+get "download/$version/$asset" "$asset"
+get "download/$version/checksums.txt" checksums.txt
+sha256sum -c --ignore-missing checksums.txt && tar -xzf "$asset" bita
+```
+
+El pipeline necesita una service connection de Azure Resource Manager llamada
+`Bita-Cli`, con el rol *Storage Blob Data Contributor* sobre el contenedor.
+
+`install.sh` e `install.ps1` siguen descargando de las releases de GitHub, que
+este pipeline no publica.
 
 ## Licencia
 
